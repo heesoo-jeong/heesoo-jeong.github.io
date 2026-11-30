@@ -109,3 +109,10 @@
 #quad .q-bot{flex:0 0 auto;height:auto;padding-top:clamp(22px,5vh,56px)}
 #quad .q-top{flex:1 1 auto;height:auto;min-height:0;padding:clamp(18px,3vh,36px) 5vw clamp(110px,15vh,160px)}
 @media(max-width:800px){#quad .q-bot{padding-top:56px}#quad .q-top{padding:14px 12px 120px}}
+/* v7: squarer clips, phone same height as ad, rows closer in size */
+#quad .q-bot video{aspect-ratio:1/1;flex-basis:min(calc((100% - 3*clamp(10px,1.4vw,22px))/4),34vh);width:min(calc((100% - 3*clamp(10px,1.4vw,22px))/4),34vh)}
+#quad .q-bot{padding-top:clamp(20px,4.5vh,50px);padding-bottom:clamp(10px,2vh,22px)}
+#quad .q-top{align-items:center;padding-top:clamp(10px,2vh,22px)}
+#quad .q-ad,#quad .q-phone{height:min(100%,calc((90vw - clamp(24px,4vw,72px))/2.263));max-height:none}
+#quad .q-ad{width:auto;max-width:none;aspect-ratio:16/9}
+@media(max-width:800px){#quad .q-bot video{width:100%;aspect-ratio:4/3}#quad .q-ad{height:auto;width:64vw}#quad .q-phone{height:36vw;width:auto}#quad .q-top{gap:12px}}
