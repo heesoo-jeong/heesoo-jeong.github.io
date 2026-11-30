@@ -12,7 +12,6 @@ const E = (src, cap) => ({ t: 'embed', src, cap });
 
 const projectSlides = {
   moly: { name: 'MOLY & Station', slides: [
-    V('assets/moly.mp4', 'MOLY / on the road', 'assets/moly-mobile.mp4', 'assets/moly-first.webp'),
     T({ kicker: 'Graduation project · 2026', title: 'MOLY & Station', sub: 'Architecture beyond fixed boundaries', rows: [
       ['Why', 'Does a home have to remain fixed in one place?'],
       ['How', 'MOLY is a mobile housing unit that changes its form for driving, living and docking. Each unit can connect to a station to form a larger living space, combining private rooms with shared facilities as needed.'],
@@ -42,7 +41,6 @@ const projectSlides = {
   ] },
 
   archive: { name: 'Mokpo Remodeling Archive', slides: [
-    E('tour/index.html?embed=square&v=c', '360° tour / drag to rotate, switch to Interior 360°'),
     I('archive', 1, 'Street elevation'),
     T({ kicker: 'Adaptive reuse · Mokpo', title: 'Mokpo Remodeling Archive', sub: 'Preservation through transformation', rows: [
       ['Why', 'Can new spatial experiences be created while preserving the traces of an existing building?'],
