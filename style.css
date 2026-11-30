@@ -101,3 +101,11 @@
 #quad .q-body::before{left:-3.8cqw;top:21%;height:8%}
 #quad .q-body::after{right:-3.8cqw;top:27%;height:13%}
 @media(max-width:800px){#quad .q-top{padding:10px}#quad .q-bot{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}#quad .q-bot video{height:100%}}
+/* v6: clips on top with black gaps, ad + phone below */
+#quad .q-bot{order:-1;display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.4vw,22px);padding:clamp(18px,4vh,48px) 5vw clamp(8px,1.5vh,18px);background:#000}
+#quad .q-bot video{flex:0 0 calc((100% - 3*clamp(10px,1.4vw,22px))/4);width:calc((100% - 3*clamp(10px,1.4vw,22px))/4);height:auto;max-height:100%;aspect-ratio:16/9;object-fit:cover}
+#quad .q-top{padding-top:clamp(8px,1.5vh,18px)}
+@media(max-width:800px){#quad .q-bot{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;align-content:center;gap:8px;padding:14px 12px 6px}#quad .q-bot video{width:100%;height:auto;aspect-ratio:16/9}}
+#quad .q-bot{flex:0 0 auto;height:auto;padding-top:clamp(22px,5vh,56px)}
+#quad .q-top{flex:1 1 auto;height:auto;min-height:0;padding:clamp(18px,3vh,36px) 5vw clamp(110px,15vh,160px)}
+@media(max-width:800px){#quad .q-bot{padding-top:56px}#quad .q-top{padding:14px 12px 120px}}
