@@ -43,3 +43,8 @@
 #tiles .tile:nth-child(2){left:51%;top:13%;width:43%}
 #tiles .tile:nth-child(3){left:14%;top:45%;width:72%}}
 #tiles .tile img,#tiles .tile:nth-child(1) img{position:static;inset:auto}
+#tiles .tile{overflow:visible;transition:transform .45s cubic-bezier(.2,.7,.2,1),box-shadow .45s;transform-origin:center;will-change:transform}
+#tiles .tile:hover,#tiles .tile:focus-visible{transform:scale(1.1);z-index:3;box-shadow:0 18px 40px rgba(0,0,0,.18)}
+#tiles .tile:hover img,#tiles .tile img{transform:none}
+@media(hover:none){#tiles .tile:active{transform:scale(1.05)}}
+@media(prefers-reduced-motion:reduce){#tiles .tile{transition:none}}
