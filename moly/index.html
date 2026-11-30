@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MOLY</title>
+<script>try{const e=new URLSearchParams(location.search).get("embed");if(e)document.documentElement.dataset.embed=e}catch(_){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Noto+Sans+KR:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE quiet product turntable, nothing but the object
+   IDEA a physical turntable in a photo studio: grab the car and spin it, push it up and down to unfold it
+   PICTURE full-screen Cycles renders, 19 states x 24 angles
+   COLOUR the render's own grey studio gradient, ink #17171a
+   TYPE Anton wordmark + Noto Sans KR for the fading hint and state name
+   LAYOUT the car fills the screen; wordmark top-left, state name bottom-left, hint centred and fading out */
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(180deg,#c8c8c8 0%,#c6c6c5 28%,#d6d6d5 52%,#dcdcdb 75%,#e1e1e0 100%);color:#17171a;font:500 14px/1.4 "Noto Sans KR",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas.drag{cursor:grabbing}
+.mark{position:fixed;left:max(18px,2.5vw);top:16px;font:400 34px/1 "Anton",sans-serif;letter-spacing:.02em;pointer-events:none}
+.state{position:fixed;left:max(18px,2.5vw);bottom:18px;font-size:15px;pointer-events:none;transition:opacity .3s}
+.ticks{position:fixed;right:max(18px,2.5vw);top:50%;transform:translateY(-50%);display:grid;gap:10px;pointer-events:none}
+.ticks i{display:block;width:6px;height:6px;border-radius:50%;background:#17171a;opacity:.22;transition:opacity .2s,transform .2s}
+.ticks i.on{opacity:.9;transform:scale(1.5)}
+.hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(255,255,255,.85);padding:8px 14px;border-radius:999px;font-size:13px;white-space:nowrap;pointer-events:none;transition:opacity .8s}
+.hint.off{opacity:0}
+.load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(260px,60vw);text-align:center;font-size:13px;color:#555;pointer-events:none}
+.bar{height:3px;background:rgba(0,0,0,.12);margin-top:8px;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#17171a}
+@media(max-width:600px){.mark{font-size:28px}.hint{bottom:48px}.ticks{display:none}}
+@media(prefers-reduced-motion:reduce){.hint,.state,.ticks i{transition:none}}
+/* embedded in the portfolio site */
+[data-embed] .mark{display:none}
+[data-embed] .state{bottom:auto;top:20px;font-family:Arial,"Helvetica Neue",sans-serif;font-weight:700;font-size:16px}
+[data-embed] .hint{bottom:auto;top:70px}
+@media(max-width:600px){[data-embed] .state{top:16px;font-size:14px}[data-embed] .hint{top:62px;font-size:12px;white-space:normal;text-align:center;width:max-content;max-width:86vw}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="MOLY 3D render. Drag sideways to rotate, up or down to change its form."></canvas>
+<div class="mark">MOLY</div>
+<div class="ticks" id="ticks"><i></i><i></i><i></i><i></i></div>
+<div class="state" id="state">Driving</div>
+<div class="hint" id="hint">Drag sideways to rotate · drag up or down to transform</div>
+<div class="load" id="load">Loading<div class="bar"><i id="bar"></i></div></div>
+<script>
+{
+const NS = 19, NA = 24, KEY = [0, 6, 12, 18];
+const NAMES = ["Driving", "Dwelling", "Box", "Exploded"];
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const img = Array.from({length: NS}, () => new Array(NA));
+const S = {a: 0, s: 0, va: 0, vs: 0, drag: null, mask: null, idle: 0};
+let R = {x: 0, y: 0, w: 0, h: 0};
+
+let DPR = 1;
+function fit() {
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  const W = innerWidth, H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const ar = 1.6;
+  // contain the frame (no cropping, no upscaling past what the source can carry)
+  let w = Math.min(W * (W < 600 ? 1.5 : 1.0), H * ar * (W < 600 ? 1.5 : 1.05));
+  const h = w / ar;
+  R = {x: (W - w) / 2, y: (H - h) / 2, w, h};
+  S.mask = null; draw();
+}
+function makeMask(w, h) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const a = document.createElement("canvas"); a.width = w; a.height = h;
+  const g = a.getContext("2d"), f = Math.min(w, h) * 0.06;
+  const lin = (x0, y0, x1, y1) => { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, "rgba(0,0,0,0)"); q.addColorStop(1, "#000"); return q; };
+  g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "destination-in";
+  for (const q of [lin(0, 0, f, 0), lin(w, 0, w - f, 0), lin(0, 0, 0, f), lin(0, h, 0, h - f)]) { g.fillStyle = q; g.fillRect(0, 0, w, h); }
+  return {c, x: c.getContext("2d"), a, w, h};
+}
+const mod = (n, m) => ((n % m) + m) % m;
+function frame(s, a) {
+  // nearest loaded frame around the wanted one
+  for (let r = 0; r < NA; r++) for (const da of [r, -r]) { const im = img[s][mod(a + da, NA)]; if (im && im.complete && im.naturalWidth) return im; }
+  return null;
+}
+function draw() {
+  const s = Math.max(0, Math.min(NS - 1, Math.round(S.s))), a = mod(Math.round(S.a), NA);
+  const im = frame(s, a);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (im) {
+    // work in device pixels so nothing is resampled twice
+    const w = Math.round(R.w * DPR), h = Math.round(R.h * DPR);
+    if (!S.mask || S.mask.w !== w || S.mask.h !== h) S.mask = makeMask(w, h);
+    const m = S.mask.x;
+    m.imageSmoothingQuality = "high";
+    m.globalCompositeOperation = "source-over"; m.clearRect(0, 0, w, h); m.drawImage(im, 0, 0, w, h);
+    m.globalCompositeOperation = "destination-in"; m.drawImage(S.mask.a, 0, 0);
+    ctx.drawImage(S.mask.c, Math.round(R.x * DPR), Math.round(R.y * DPR));
+  }
+  const k = KEY.reduce((b, v, i) => Math.abs(v - S.s) < Math.abs(KEY[b] - S.s) ? i : b, 0);
+  document.getElementById("state").textContent = NAMES[k];
+  document.querySelectorAll("#ticks i").forEach((t, i) => t.classList.toggle("on", i === k));
+}
+
+const hint = document.getElementById("hint");
+cv.addEventListener("pointerdown", e => {
+  if (e.button !== 0 && e.pointerType === "mouse") return;
+  S.drag = {x: e.clientX, y: e.clientY, a: S.a, s: S.s, t: performance.now(), lx: e.clientX, ly: e.clientY};
+  S.va = S.vs = 0; cv.classList.add("drag"); cv.setPointerCapture(e.pointerId); hint.classList.add("off");
+});
+cv.addEventListener("pointermove", e => {
+  const D = S.drag; if (!D) return;
+  const now = performance.now(), dt = Math.max(1, now - D.t);
+  const pa = Math.min(innerWidth, 1400) / 30;          // px per angle step
+  const ps = Math.min(innerHeight, 900) / 26;          // px per state step
+  S.a = D.a - (e.clientX - D.x) / pa;
+  S.s = Math.max(0, Math.min(NS - 1, D.s - (e.clientY - D.y) / ps));
+  S.va = -(e.clientX - D.lx) / pa / dt * 16; S.vs = -(e.clientY - D.ly) / ps / dt * 16;
+  D.t = now; D.lx = e.clientX; D.ly = e.clientY;
+  draw();
+});
+const up = () => { if (!S.drag) return; S.drag = null; cv.classList.remove("drag"); };
+cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+addEventListener("wheel", e => { e.preventDefault(); S.vs = 0; S.s = Math.max(0, Math.min(NS - 1, S.s + e.deltaY / 120)); hint.classList.add("off"); draw(); }, {passive: false});
+addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") S.a -= 1; else if (e.key === "ArrowRight") S.a += 1;
+  else if (e.key === "ArrowUp") S.s = Math.min(NS - 1, Math.round(S.s) + 1); else if (e.key === "ArrowDown") S.s = Math.max(0, Math.round(S.s) - 1);
+  else return;
+  hint.classList.add("off"); draw();
+});
+addEventListener("resize", fit);
+
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function loop() {
+  if (!S.drag) {
+    if (Math.abs(S.va) > 0.01 || Math.abs(S.vs) > 0.01) {
+      S.a += S.va; S.s = Math.max(0, Math.min(NS - 1, S.s + S.vs));
+      S.va *= 0.92; S.vs *= 0.85; draw();
+    } else {
+      // settle on the nearest whole state so a frame is always shown sharp
+      const ts = Math.round(S.s); if (Math.abs(ts - S.s) > 0.001) { S.s += (ts - S.s) * 0.2; draw(); }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// load: first one full turn of the drive form, then the key states, then the rest
+const order = [];
+for (const s of [0, 6, 12, 18]) for (let a = 0; a < NA; a++) order.push([s, a]);
+for (let s = 0; s < NS; s++) if (!KEY.includes(s)) for (let a = 0; a < NA; a++) order.push([s, a]);
+let done = 0, intro = false;
+const bar = document.getElementById("bar"), load = document.getElementById("load");
+function next(i) {
+  if (i >= order.length) return;
+  const [s, a] = order[i], im = new Image();
+  im.onload = im.onerror = () => {
+    done++; if (bar) bar.style.width = Math.min(100, done / NA * 100) + "%";
+    if (done === NA && load.isConnected) { load.remove(); draw(); startIntro(); }
+    if (s === Math.round(S.s)) draw();
+  };
+  im.decoding = "async"; im.src = `orbit/f_${String(s).padStart(2, "0")}_${String(a).padStart(2, "0")}.webp`;
+  img[s][a] = im;
+}
+let qi = 0; const PAR = 6;
+function pump() { while (qi < order.length && qi - done < PAR) next(qi++); if (qi < order.length) setTimeout(pump, 30); }
+function startIntro() {
+  if (reduce || intro) return; intro = true;
+  S.va = 0.32; setTimeout(() => hint.classList.add("off"), 6000);
+}
+fit(); pump(); loop();
+}
+</script>
+</body>
+</html>

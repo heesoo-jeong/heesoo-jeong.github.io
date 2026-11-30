@@ -49,3 +49,9 @@
 @media(hover:none){#tiles .tile:active{transform:scale(1.05)}}
 @media(prefers-reduced-motion:reduce){#tiles .tile{transition:none}}
 #tiles .tile:hover,#tiles .tile:focus-visible{box-shadow:none}
+.hero-mode{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:6;display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.hero-mode[hidden]{display:none}
+.hero-mode button{all:unset;cursor:pointer;min-width:64px;height:36px;padding:0 16px;border-radius:999px;text-align:center;font:700 14px/36px Arial,"Helvetica Neue",sans-serif;color:#17171a}
+.hero-mode button[aria-pressed=true]{background:#17171a;color:#fff}
+.hero-mode button:focus-visible{outline:2px solid #17171a;outline-offset:2px}
+@media(max-width:800px){.hero-mode{top:12px}.hero-mode button{min-width:54px;height:32px;line-height:32px;font-size:13px}}
