@@ -127,3 +127,4 @@
 #quad .q-bot video{flex-basis:min(calc((100% - 3*clamp(10px,1.4vw,22px))/4),34vh);width:min(calc((100% - 3*clamp(10px,1.4vw,22px))/4),34vh)}
 @media(max-width:800px){#quad{padding-bottom:110px}#quad .q-top{padding:12px 12px 0}#quad .q-bot video{width:100%}#quad .q-ad{height:auto;width:64vw}#quad .q-phone{height:36vw}}
 #quad{row-gap:clamp(10px,2vh,24px)}
+#quad[hidden],#tiles[hidden]{display:none!important}
