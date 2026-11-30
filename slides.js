@@ -40,6 +40,33 @@ const projectSlides = {
     I('moly', 13, 'Office retrofit station / living alongside work'),
   ] },
 
+  introvert: { name: 'The Introvert Project', slides: [
+    I('introvert', 1, 'Virtual shelter / nests hanging from a shared tree'),
+    T({ kicker: 'Architecture Comprehensive Studio · 2026 Fall · with Yejin Lee', title: 'The Introvert Project', sub: 'A theme island for quiet connection', rows: [
+      ['Why', 'Living alone has made time and space for oneself matter more, yet there is little information about where quiet and social distance can be chosen.'],
+      ['How', 'A map app that routes around crowds, lets users plant seeds at quiet places and grow them into trees once others verify the calm, and links those places to a virtual island.'],
+      ['What', 'On the island, the trunk and branches are shared space and the hanging nests are private refuges, so people can watch, join in, or retreat at their own pace.'] ] }),
+    I('introvert', 2, 'Presentation / page 1'),
+    I('introvert', 3, 'Presentation / page 2'),
+    I('introvert', 4, 'Presentation / page 3'),
+    I('introvert', 5, 'Presentation / page 4'),
+    I('introvert', 6, 'Presentation / page 5'),
+    I('introvert', 7, 'Presentation / page 6'),
+    I('introvert', 8, 'Presentation / page 7'),
+    I('introvert', 9, 'Presentation / page 8'),
+    I('introvert', 10, 'Presentation / page 9'),
+    I('introvert', 11, 'Presentation / page 10'),
+    I('introvert', 12, 'Presentation / page 11'),
+    I('introvert', 13, 'Presentation / page 12'),
+    I('introvert', 14, 'Presentation / page 13'),
+    I('introvert', 15, 'Presentation / page 14'),
+    I('introvert', 16, 'Presentation / page 15'),
+    I('introvert', 17, 'Presentation / page 16'),
+    I('introvert', 18, 'Presentation / page 17'),
+    I('introvert', 19, 'Presentation / page 18'),
+    I('introvert', 20, 'Presentation / page 19'),
+    I('introvert', 21, 'Presentation / page 20'),
+  ] },
   archive: { name: 'Mokpo Remodeling Archive', slides: [
     I('archive', 1, 'Street elevation'),
     T({ kicker: 'Adaptive reuse · Mokpo', title: 'Mokpo Remodeling Archive', sub: 'Preservation through transformation', rows: [
