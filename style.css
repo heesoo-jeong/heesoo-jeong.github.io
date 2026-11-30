@@ -60,3 +60,9 @@
 #quad video{grid-area:auto;display:block}
 #quad video:nth-child(2){object-fit:contain;background:#eef9f1}
 @media(max-width:800px){#quad{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}}
+/* introvert hero v3: app column sized to the phone recording, ad video fills the rest */
+#quad{display:flex;flex-wrap:wrap;align-content:stretch}
+#quad video{height:50%;flex:0 0 calc(100%/3);width:auto;min-width:0}
+#quad video:nth-child(1){flex:1 1 30%}
+#quad video:nth-child(2){flex:0 0 auto;aspect-ratio:1/2;object-fit:cover;background:none}
+@media(max-width:800px){#quad video{height:calc(100%/3);flex:0 0 50%}#quad video:nth-child(1){flex:1 1 30%}#quad video:nth-child(2){flex:0 0 auto}}
