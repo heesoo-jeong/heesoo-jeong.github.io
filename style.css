@@ -25,3 +25,8 @@
 .tiles-hero .hero-bottom a,.tiles-hero .hero-bottom button{pointer-events:auto}
 @media(max-width:800px){#tiles span{left:10px;top:10px;font-size:13px}}
 #tiles img{object-fit:cover;padding:0}
+#tiles{grid-template-columns:30% 1fr;grid-template-rows:1fr 1fr}
+#tiles .tile:nth-child(1){grid-row:1/3;background:#fff}
+#tiles .tile:nth-child(1) img{object-fit:contain;padding:4% 6% 18%}
+#tiles span{display:none}
+@media(max-width:800px){#tiles{grid-template-columns:1fr 1fr;grid-template-rows:1.25fr 1fr}#tiles .tile:nth-child(1){grid-row:1/2}#tiles .tile:nth-child(1) img{padding:6%}#tiles .tile:nth-child(3){grid-column:1/3}}
