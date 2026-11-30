@@ -66,3 +66,26 @@
 #quad video:nth-child(1){flex:1 1 30%}
 #quad video:nth-child(2){flex:0 0 auto;aspect-ratio:1/2;object-fit:cover;background:none}
 @media(max-width:800px){#quad video{height:calc(100%/3);flex:0 0 50%}#quad video:nth-child(1){flex:1 1 30%}#quad video:nth-child(2){flex:0 0 auto}}
+/* introvert hero v4: ad + phone mockup on black, four equal clips below */
+#quad{display:flex!important;flex-direction:column;flex-wrap:nowrap;background:#000}
+#quad video{height:auto;flex:none;aspect-ratio:auto;width:auto}
+#quad .q-top{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(24px,4vw,72px);padding:clamp(16px,3vh,40px) 4vw;background:#000}
+#quad .q-ad{height:min(100%,calc((96vw - 22vh) * 9 / 16));aspect-ratio:16/9;max-width:70%;min-width:0}
+#quad .q-ad video{width:100%;height:100%;object-fit:cover;display:block}
+#quad .q-phone{position:relative;height:100%;max-height:100%;aspect-ratio:9/19.5;flex:none;border-radius:clamp(22px,3.4vh,40px);padding:clamp(6px,1vh,11px);background:#141414;box-shadow:0 0 0 2px #4b4b4b,0 0 0 4px #1d1d1d,inset 0 0 0 1px #333;overflow:hidden}
+#quad .q-phone video{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:clamp(16px,2.6vh,30px);display:block;background:#fffefa}
+#quad .q-notch{position:absolute;z-index:2;left:50%;top:clamp(8px,1.3vh,14px);transform:translateX(-50%);width:28%;height:clamp(10px,1.8vh,20px);border-radius:999px;background:#0b0b0b}
+#quad .q-bot{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+#quad .q-bot video{width:100%;aspect-ratio:16/9;height:auto;object-fit:cover;display:block}
+@media(max-width:800px){
+#quad .q-top{padding:14px 12px;gap:14px}
+#quad .q-ad{max-width:62%;height:auto;width:62%}
+#quad .q-phone{height:min(100%,calc(36vw * 19.5 / 9 * .5))}
+#quad .q-bot{grid-template-columns:1fr 1fr}}
+#quad .q-phone{aspect-ratio:1/2.06}
+@media(max-width:800px){
+#quad .q-top{gap:10px;padding:12px 10px}
+#quad .q-ad{flex:1 1 auto;width:auto;max-width:none;height:auto;aspect-ratio:16/9}
+#quad .q-phone{height:auto;width:30vw;max-height:100%;border-radius:18px;padding:4px;box-shadow:0 0 0 1.5px #4b4b4b}
+#quad .q-phone video{border-radius:14px}
+#quad .q-notch{top:7px;height:7px}}
