@@ -2,17 +2,17 @@
    Each project is a list of square slides, shown one at a time.
    - image:  I('id', number, 'caption')        → assets/sq/id-NN.webp
    - text:   T({kicker, title, sub, rows:[[label, text]], body})
-   - video:  V('assets/file.mp4', 'caption', 'assets/mobile-file.mp4')
+   - video:  V('assets/file.mp4', 'caption', 'assets/mobile-file.mp4', 'assets/first-frame.webp')
    - embed:  E('url-or-file.html', 'caption')  → for an interactive 360° view later
    To add a new video or interactive view, put one of these lines where it should appear. */
 const I = (id, n, cap) => ({ t: 'img', src: `assets/sq/${id}-${String(n).padStart(2, '0')}.webp`, cap });
 const T = o => ({ t: 'text', ...o });
-const V = (src, cap, mobile) => ({ t: 'video', src, cap, mobile });
+const V = (src, cap, mobile, poster) => ({ t: 'video', src, cap, mobile, poster });
 const E = (src, cap) => ({ t: 'embed', src, cap });
 
 const projectSlides = {
   moly: { name: 'MOLY & Station', slides: [
-    V('assets/moly.mp4', 'MOLY / on the road', 'assets/moly-mobile.mp4'),
+    V('assets/moly.mp4', 'MOLY / on the road', 'assets/moly-mobile.mp4', 'assets/moly-first.webp'),
     T({ kicker: 'Graduation project · 2026', title: 'MOLY & Station', sub: 'Architecture beyond fixed boundaries', rows: [
       ['Why', 'Does a home have to remain fixed in one place?'],
       ['How', 'MOLY is a mobile housing unit that changes its form for driving, living and docking. Each unit can connect to a station to form a larger living space, combining private rooms with shared facilities as needed.'],
@@ -42,7 +42,7 @@ const projectSlides = {
   ] },
 
   archive: { name: 'Mokpo Remodeling Archive', slides: [
-    E('tour/index.html?embed=square', '360° tour / drag to rotate, switch to Interior 360°'),
+    E('tour/index.html?embed=square&v=c', '360° tour / drag to rotate, switch to Interior 360°'),
     I('archive', 1, 'Street elevation'),
     T({ kicker: 'Adaptive reuse · Mokpo', title: 'Mokpo Remodeling Archive', sub: 'Preservation through transformation', rows: [
       ['Why', 'Can new spatial experiences be created while preserving the traces of an existing building?'],
