@@ -13,3 +13,15 @@
 .quad-hero .pager{color:#fff}
 @media(max-width:800px){#quad{grid-template-columns:1fr;grid-template-rows:repeat(4,1fr)}}
 #quad{gap:0;padding:0}
+#tiles{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:0;z-index:2;background:#fff}
+#tiles .tile{position:relative;display:block;overflow:hidden;min-width:0;min-height:0}
+#tiles .tile:hover{opacity:1}
+#tiles img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s}
+#tiles .tile:hover img{transform:scale(1.03)}
+#tiles span{position:absolute;left:16px;top:14px;font-size:clamp(14px,1.4vw,20px);font-weight:700;letter-spacing:-.02em;color:#121212;background:rgba(245,245,240,.85);padding:4px 8px}
+.tiles-hero::after{display:none}
+.tiles-hero .project-open{display:none}
+.tiles-hero .hero-bottom{pointer-events:none}
+.tiles-hero .hero-bottom a,.tiles-hero .hero-bottom button{pointer-events:auto}
+@media(max-width:800px){#tiles span{left:10px;top:10px;font-size:13px}}
+#tiles img{object-fit:cover;padding:0}
