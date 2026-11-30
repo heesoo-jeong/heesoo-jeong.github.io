@@ -52,11 +52,19 @@ body.in #spots{display:block}
 #load b i{position:absolute;inset:0;width:0;background:var(--ink)}
 body.in #load{color:#ddd}
 .fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:1}
+.ctxbtn{all:unset;cursor:pointer;position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:4;height:36px;padding:0 14px;border-radius:18px;font-size:13px;background:var(--panel);border:1px solid var(--line);color:var(--ink);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.ctxbtn[aria-pressed=false]{background:var(--ink);color:#fff}
+body.in .ctxbtn{display:none}
 .credit{position:fixed;right:max(3vw,16px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px);font-size:11px;color:#8d8b86;max-width:300px;text-align:right;pointer-events:none;z-index:3}
-body.in .credit{display:none}
-@media(max-width:760px){.sub,.hint,.credit{display:none}.tabs{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 104px)}.places button{width:104px}.places img{width:104px;height:52px}}
+body.in .ctxbtn{all:unset;cursor:pointer;position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:4;height:36px;padding:0 14px;border-radius:18px;font-size:13px;background:var(--panel);border:1px solid var(--line);color:var(--ink);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.ctxbtn[aria-pressed=false]{background:var(--ink);color:#fff}
+body.in .ctxbtn{display:none}
+.credit{display:none}
+@media(max-width:760px){.ctxbtn{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 160px)}.sub,.hint,.ctxbtn{all:unset;cursor:pointer;position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:4;height:36px;padding:0 14px;border-radius:18px;font-size:13px;background:var(--panel);border:1px solid var(--line);color:var(--ink);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.ctxbtn[aria-pressed=false]{background:var(--ink);color:#fff}
+body.in .ctxbtn{display:none}
+.credit{display:none}.tabs{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 104px)}.places button{width:104px}.places img{width:104px;height:52px}}
 @media(prefers-reduced-motion:reduce){.fade{transition:none}}
-
 /* embedded in the portfolio site */
 [data-embed] .head{display:none}
 /* hero: places as a vertical column on the right */
@@ -81,6 +89,11 @@ body.in .credit{display:none}
 [data-embed=square] .places{right:6px;padding:3px;gap:4px;max-height:calc(100% - 56px);top:calc(50% + 18px)}
 [data-embed=square] .places button{width:66px}[data-embed=square] .places img{width:66px;height:32px}[data-embed=square] .places span{font-size:9.5px;padding:2px 5px}
 [data-embed=square] .credit{display:block;top:46px;left:8px;right:80px;font-size:8.5px;max-width:none}}
+/* surroundings toggle inside the site */
+[data-embed=hero] .ctxbtn{top:70px;bottom:auto}
+[data-embed=square] .ctxbtn{top:52px;bottom:auto;height:30px;font-size:12px}
+@media(max-width:760px){[data-embed=hero] .ctxbtn{top:64px;bottom:auto}[data-embed=hero] .credit{display:none}[data-embed=square] .ctxbtn{top:44px;bottom:auto;height:28px;font-size:11px;padding:0 10px}}
+@media(max-width:760px){[data-embed] .hint,[data-embed] .sub{display:none!important}}
 </style>
 </head>
 <body>
@@ -97,6 +110,7 @@ body.in .credit{display:none}
   <button id="bOut" aria-pressed="true">Exterior</button>
   <button id="bIn" aria-pressed="false">Interior 360°</button>
 </div>
+<button class="ctxbtn" id="bCtx" aria-pressed="true">Surroundings: on</button>
 <div class="hint" id="hint">Drag left/right to rotate<br>Drag up/down to change height · Scroll to zoom</div>
 <nav class="places" id="places" aria-label="Interior spots"></nav>
 <p class="credit">Some 3D assets CC BY: teenlin3, Renderpeople, OverseerThuror, PuzzledPapaya, endlessvoidmc, endonoriko, jungle_jim, lolipop_1707 (Sketchfab) · Textures & plants Poly Haven CC0</p>
@@ -115,22 +129,23 @@ const PANOS=[
 const byId=Object.fromEntries(PANOS.map(p=>[p.id,p]));
 /* ---------------- exterior turntable ---------------- */
 const tc=$('tc'),tx=tc.getContext('2d');
-const frames=[...Array(TURN.rows)].map(()=>Array(TURN.n).fill(null));
+const SETS={t:[...Array(TURN.rows)].map(()=>Array(TURN.n).fill(null)),n:[...Array(TURN.rows)].map(()=>Array(TURN.n).fill(null))};
+let cur_set='t',frames=SETS.t;const started={};
 let bgSet=false,fi=0,row=0,zoom=1,panX=0,panY=0,need=true,auto=!reduce,loadedN=0;
 const total=TURN.rows*TURN.n;
 function loadImg(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src;});}
-async function loadTurn(){
+async function loadTurn(set='t'){
+  if(started[set])return;started[set]=true;const F=SETS[set];let ln=0;
   // coarse-to-fine order: every 8th, every 4th, every 2nd, rest
   const order=[];const seen=new Set();
   for(const r of [0,1])for(const st of [8,4,2,1])for(let i=0;i<TURN.n;i+=st){const k=r*1000+i;if(!seen.has(k)){seen.add(k);order.push([r,i]);}}
   let q=0;
   async function worker(){while(q<order.length){const [r,i]=order[q++];
-    try{frames[r][i]=await loadImg(`t${r}_${String(i).padStart(3,'0')}.jpg`);
-      if(!bgSet){bgSet=true;const c=document.createElement('canvas');c.width=c.height=4;const x=c.getContext('2d');x.drawImage(frames[r][i],0,0,4,4,0,0,4,4);
+    try{F[r][i]=await loadImg(`${set}${r}_${String(i).padStart(3,'0')}.jpg`);
+      if(!bgSet){bgSet=true;const c=document.createElement('canvas');c.width=c.height=4;const x=c.getContext('2d');x.drawImage(F[r][i],0,0,4,4,0,0,4,4);
         try{const d=x.getImageData(1,1,1,1).data;document.body.style.setProperty('--bg',`rgb(${d[0]},${d[1]},${d[2]})`);}catch(e){}}
     }catch(e){}
-    loadedN++;$('loadB').style.width=(loadedN/total*100).toFixed(1)+'%';
-    if(loadedN===1||(r===row))need=true;
+    ln++;if(set==='t')loadedN++;if(set===cur_set){$('loadB').style.width=(ln/total*100).toFixed(1)+'%';need=true;if(ln>=TURN.n/8&&!document.body.classList.contains('in'))$('load').style.display='none';}
     if(loadedN>=TURN.n/8&&$('load').style.display!=='none'&&!document.body.classList.contains('in'))$('load').style.display='none';}}
   await Promise.all([worker(),worker(),worker(),worker()]);
 }
@@ -243,6 +258,9 @@ function setMode(inside){document.body.classList.toggle('in',inside);$('bOut').s
   $('hint').innerHTML=inside?'Drag to look around · Tap the orange markers to move<br>Scroll to zoom':'Drag left/right to rotate<br>Drag up/down to change height · Scroll to zoom';
   if(!inside){$('load').style.display=loadedN<TURN.n/8?'':'none';$('loadT').textContent='Loading model…';need=true;}
   else if(!cur)openPano('garden',null);else drawPano();}
+$('bCtx').addEventListener('click',()=>{const on=cur_set!=='t';cur_set=on?'t':'n';frames=SETS[cur_set];
+  $('bCtx').setAttribute('aria-pressed',on);$('bCtx').textContent='Surroundings: '+(on?'on':'off');
+  if(!started[cur_set]){$('load').style.display='';$('loadT').textContent='Loading…';loadTurn(cur_set);}need=true;});
 $('bOut').addEventListener('click',()=>setMode(false));$('bIn').addEventListener('click',()=>{setMode(true);});
 addEventListener('resize',()=>{need=true;drawPano();});
 let last=performance.now();
