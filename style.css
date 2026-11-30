@@ -48,3 +48,4 @@
 #tiles .tile:hover img,#tiles .tile img{transform:none}
 @media(hover:none){#tiles .tile:active{transform:scale(1.05)}}
 @media(prefers-reduced-motion:reduce){#tiles .tile{transition:none}}
+#tiles .tile:hover,#tiles .tile:focus-visible{box-shadow:none}
