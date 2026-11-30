@@ -42,6 +42,7 @@ const projectSlides = {
   ] },
 
   archive: { name: 'Mokpo Remodeling Archive', slides: [
+    E('tour/index.html?embed=square', '360° tour / drag to rotate, switch to Interior 360°'),
     I('archive', 1, 'Street elevation'),
     T({ kicker: 'Adaptive reuse · Mokpo', title: 'Mokpo Remodeling Archive', sub: 'Preservation through transformation', rows: [
       ['Why', 'Can new spatial experiences be created while preserving the traces of an existing building?'],

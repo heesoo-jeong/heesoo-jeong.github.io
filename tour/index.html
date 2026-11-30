@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mokpo Remodel Tour</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
+<script>try{const e=new URLSearchParams(location.search).get("embed");if(e)document.documentElement.dataset.embed=e}catch(_){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 건축 모형을 손으로 돌려보는 조용한 전시. 설명은 짧게.
+IDEA: 전시대 위의 대지 모형 — 원형으로 잘라낸 동네 한가운데 건물, 그리고 그 안에 들어가 서보는 360° 사진.
+PICTURE: 화면 가득 렌더 이미지. 외부는 드래그로 돌아가는 모형, 내부는 둘러보는 파노라마.
+COLOUR and TYPE: 렌더 배경과 같은 따뜻한 회색 바탕, 먹색 글자, 포인트는 콘크리트 위 주황 표지(#e2582b). IBM Plex Sans KR.
+LAYOUT: 풀스크린 뷰, 좌상단 제목, 상단 중앙 외부/내부 전환, 하단 장소 목록.
+*/
+:root{color-scheme:light;--bg:#ECEBE9;--ink:#1d1d1b;--dim:#6f6d68;--line:rgba(0,0,0,.12);--mark:#e2582b;--panel:rgba(250,249,247,.86)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+.view{position:fixed;inset:0;touch-action:none;cursor:grab}
+.view:active{cursor:grabbing}
+.view canvas{display:block;width:100%;height:100%}
+#pv{display:none;background:#111}
+body.in #tv{display:none}body.in #pv{display:block}
+.head{position:fixed;top:0;left:0;padding:20px max(3vw,16px);pointer-events:none;max-width:460px;z-index:3}
+h1{margin:0;font-size:clamp(20px,2.6vw,30px);font-weight:600;line-height:1.1;letter-spacing:-.01em}
+.sub{margin:6px 0 0;color:var(--dim);font-size:14px}
+body.in .head h1,body.in .head .sub{color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.tabs{position:fixed;top:18px;left:50%;transform:translateX(-50%);display:flex;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:3px;z-index:4}
+.tabs button{all:unset;cursor:pointer;padding:0 16px;height:40px;line-height:40px;border-radius:9px;font-size:14px;color:var(--dim);white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:500}
+button:focus-visible{outline:2px solid var(--mark);outline-offset:2px}
+.places{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;max-width:calc(100% - 24px);overflow-x:auto;padding:6px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;z-index:4;scroll-snap-type:x mandatory}
+.places button{all:unset;cursor:pointer;flex:none;scroll-snap-align:start;width:132px;border-radius:9px;overflow:hidden;background:#ddd;position:relative;outline-offset:2px}
+.places img{display:block;width:132px;height:66px;object-fit:cover}
+.places span{display:block;font-size:13px;padding:5px 8px;background:#fff;color:var(--ink);white-space:nowrap}
+.places button[aria-pressed=true]{box-shadow:0 0 0 2px var(--mark)}
+.hint{position:fixed;right:max(3vw,16px);top:24px;font-size:12px;color:var(--dim);text-align:right;pointer-events:none;max-width:220px;z-index:3}
+body.in .hint{color:#eee;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.spot{position:fixed;z-index:2;transform:translate(-50%,-50%);all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
+.spot i{width:46px;height:46px;border-radius:50%;border:3px solid #fff;background:rgba(226,88,43,.85);box-shadow:0 2px 10px rgba(0,0,0,.4);display:grid;place-items:center}
+.spot i svg{width:18px;height:18px;fill:#fff}
+.spot b{font-weight:500;font-size:13px;color:#fff;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:10px;white-space:nowrap}
+#spots{position:fixed;inset:0;pointer-events:none;z-index:2;display:none}
+body.in #spots{display:block}
+#spots .spot{pointer-events:auto;position:absolute}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--dim);font-size:14px;text-align:center;pointer-events:none;z-index:5}
+#load b{display:block;width:180px;height:2px;background:rgba(0,0,0,.12);margin:12px auto 0;position:relative;overflow:hidden}
+#load b i{position:absolute;inset:0;width:0;background:var(--ink)}
+body.in #load{color:#ddd}
+.fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:1}
+.credit{position:fixed;right:max(3vw,16px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px);font-size:11px;color:#8d8b86;max-width:300px;text-align:right;pointer-events:none;z-index:3}
+body.in .credit{display:none}
+@media(max-width:760px){.sub,.hint,.credit{display:none}.tabs{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 104px)}.places button{width:104px}.places img{width:104px;height:52px}}
+@media(prefers-reduced-motion:reduce){.fade{transition:none}}
+
+/* embedded in the portfolio site */
+[data-embed] .head{display:none}
+[data-embed=hero] .places{bottom:auto;top:72px}
+[data-embed=hero] .credit{right:auto;left:max(3vw,16px);top:24px;bottom:auto;text-align:left;max-width:260px}
+[data-embed=square] .hint{display:none}
+[data-embed=square] .tabs{top:10px}
+[data-embed=square] .places{bottom:10px}
+[data-embed=square] .credit{bottom:auto;top:62px;right:12px;max-width:200px;font-size:10px}
+@media(max-width:760px){[data-embed=hero] .tabs{top:14px;bottom:auto}[data-embed=hero] .places{top:70px;bottom:auto}[data-embed=hero] .credit{display:block;top:168px;bottom:auto;left:16px;right:16px;max-width:none;font-size:9px;color:#8d8b86}
+[data-embed=square] .tabs{top:8px;bottom:auto}[data-embed=square] .tabs button{height:32px;line-height:32px;padding:0 10px;font-size:12px}[data-embed=square] .places{bottom:8px;padding:4px}[data-embed=square] .places button{width:78px}[data-embed=square] .places img{width:78px;height:40px}[data-embed=square] .places span{font-size:11px;padding:3px 6px}[data-embed=square] .credit{display:block;top:52px;right:8px;font-size:9px;max-width:160px}}
+</style>
+</head>
+<body>
+<div class="view" id="tv"><canvas id="tc" aria-label="Exterior model. Drag left and right to rotate, up and down to change the viewing height"></canvas></div>
+<div class="view" id="pv"><canvas id="pc" aria-label="360° interior photo. Drag to look around"></canvas></div>
+<div id="spots"></div>
+<div class="fade" id="fade"></div>
+<div id="load"><span id="loadT">Loading…</span><b><i id="loadB"></i></b></div>
+<div class="head">
+  <h1>Mokpo Old Town Remodel</h1>
+  <p class="sub">A café and archive built over an old market hall, keeping its roof trusses and columns.</p>
+</div>
+<div class="tabs" role="group" aria-label="View">
+  <button id="bOut" aria-pressed="true">Exterior</button>
+  <button id="bIn" aria-pressed="false">Interior 360°</button>
+</div>
+<div class="hint" id="hint">Drag left/right to rotate<br>Drag up/down to change height · Scroll to zoom</div>
+<nav class="places" id="places" aria-label="Interior spots"></nav>
+<p class="credit">Some 3D assets CC BY: teenlin3, Renderpeople, OverseerThuror, PuzzledPapaya, endlessvoidmc, endonoriko, jungle_jim, lolipop_1707 (Sketchfab) · Textures & plants Poly Haven CC0</p>
+<script>
+{
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TURN={rows:2,n:72};
+const PANOS=[
+  {id:'garden',n:'Courtyard',p:[-15,2.5,1.25],to:['cafe','terrace']},
+  {id:'cafe',n:'Café',p:[3,7,1.25],to:['garden']},
+  {id:'terrace',n:'Terrace',p:[-9,-5.5,4.44],to:['garden','arch1']},
+  {id:'arch1',n:'Archive',p:[-2,-0.5,10.44],to:['terrace','arch2']},
+  {id:'arch2',n:'Archive, rear',p:[-13,-3.2,10.44],to:['arch1']}
+];
+const byId=Object.fromEntries(PANOS.map(p=>[p.id,p]));
+/* ---------------- exterior turntable ---------------- */
+const tc=$('tc'),tx=tc.getContext('2d');
+const frames=[...Array(TURN.rows)].map(()=>Array(TURN.n).fill(null));
+let bgSet=false,fi=0,row=0,zoom=1,panX=0,panY=0,need=true,auto=!reduce,loadedN=0;
+const total=TURN.rows*TURN.n;
+function loadImg(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src;});}
+async function loadTurn(){
+  // coarse-to-fine order: every 8th, every 4th, every 2nd, rest
+  const order=[];const seen=new Set();
+  for(const r of [0,1])for(const st of [8,4,2,1])for(let i=0;i<TURN.n;i+=st){const k=r*1000+i;if(!seen.has(k)){seen.add(k);order.push([r,i]);}}
+  let q=0;
+  async function worker(){while(q<order.length){const [r,i]=order[q++];
+    try{frames[r][i]=await loadImg(`t${r}_${String(i).padStart(3,'0')}.jpg`);
+      if(!bgSet){bgSet=true;const c=document.createElement('canvas');c.width=c.height=4;const x=c.getContext('2d');x.drawImage(frames[r][i],0,0,4,4,0,0,4,4);
+        try{const d=x.getImageData(1,1,1,1).data;document.body.style.setProperty('--bg',`rgb(${d[0]},${d[1]},${d[2]})`);}catch(e){}}
+    }catch(e){}
+    loadedN++;$('loadB').style.width=(loadedN/total*100).toFixed(1)+'%';
+    if(loadedN===1||(r===row))need=true;
+    if(loadedN>=TURN.n/8&&$('load').style.display!=='none'&&!document.body.classList.contains('in'))$('load').style.display='none';}}
+  await Promise.all([worker(),worker(),worker(),worker()]);
+}
+function nearest(r,i){for(let d=0;d<TURN.n;d++){for(const s of [1,-1]){const j=((i+s*d)%TURN.n+TURN.n)%TURN.n;if(frames[r][j])return frames[r][j];}}
+  return r? nearest(0,i):null;}
+function drawTurn(){
+  const W=tc.clientWidth,H=tc.clientHeight,dpr=Math.min(devicePixelRatio,2);
+  if(tc.width!==Math.round(W*dpr)){tc.width=Math.round(W*dpr);tc.height=Math.round(H*dpr);}
+  const im=nearest(row,Math.round(fi)%TURN.n);
+  tx.fillStyle=getComputedStyle(document.body).getPropertyValue('--bg');tx.fillRect(0,0,tc.width,tc.height);
+  if(!im)return;
+  const emb=document.documentElement.dataset.embed;const s=(emb&&W<H)?Math.min(tc.width/im.width,tc.height/im.height)*1.35*zoom:Math.max(tc.width/im.width,tc.height/im.height)*zoom*(W<H?1.6:1);
+  const dw=im.width*s,dh=im.height*s;
+  tx.imageSmoothingQuality='high';
+  tx.drawImage(im,(tc.width-dw)/2+panX*dpr,(tc.height-dh)/2+panY*dpr,dw,dh);
+}
+let drag=null;
+const tv=$('tv');
+tv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,fi,row,px:panX,py:panY,pan:e.button===2||e.shiftKey};tv.setPointerCapture(e.pointerId);auto=false;});
+tv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(drag.pan){panX=drag.px+dx;panY=drag.py+dy;}
+  else{fi=((drag.fi-dx/(tv.clientWidth/TURN.n)*1.4)%TURN.n+TURN.n)%TURN.n;
+    if(Math.abs(dy)>60)row=Math.max(0,Math.min(TURN.rows-1,drag.row+(dy>0?1:-1)));}
+  need=true;});
+tv.addEventListener('pointerup',()=>drag=null);tv.addEventListener('pointercancel',()=>drag=null);
+tv.addEventListener('contextmenu',e=>e.preventDefault());
+tv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(1,Math.min(3,zoom*Math.exp(-e.deltaY*.0012)));if(zoom===1){panX=panY=0;}need=true;},{passive:false});
+tv.addEventListener('dblclick',()=>{zoom=1;panX=panY=0;need=true;});
+addEventListener('keydown',e=>{if(document.body.classList.contains('in'))return;
+  if(e.key==='ArrowLeft'){fi=(fi+1)%TURN.n;auto=false;need=true;}if(e.key==='ArrowRight'){fi=(fi-1+TURN.n)%TURN.n;auto=false;need=true;}
+  if(e.key==='ArrowUp'){row=1;need=true;}if(e.key==='ArrowDown'){row=0;need=true;}});
+/* ---------------- interior panorama (WebGL) ---------------- */
+const pc=$('pc');const gl=pc.getContext('webgl',{antialias:false});
+const maxTex=gl?gl.getParameter(gl.MAX_TEXTURE_SIZE):0;
+const big=maxTex>=8192&&Math.min(innerWidth,innerHeight)>=700;
+let prog,tex,yaw=0,pitch=-.05,fov=75,cur=null,texReady=false;
+if(gl){
+  const vs='attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}';
+  const fs=`precision highp float;varying vec2 v;uniform sampler2D t;uniform vec3 F,R,U;uniform vec2 T;
+  void main(){vec3 d=normalize(F+v.x*T.x*R+v.y*T.y*U);
+    float th=atan(d.x,d.y),la=asin(clamp(d.z,-1.,1.));
+    gl_FragColor=texture2D(t,vec2(.5+th/6.2831853,.5+la/3.1415927));}`;
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o;};
+  prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const al=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  tex=gl.createTexture();
+}
+function basis(){const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const F=[sy*cp,cy*cp,sp],R=[cy,-sy,0],U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]];return {F,R,U};}
+function tans(){const W=pc.clientWidth,H=pc.clientHeight;const ty=Math.tan(fov*Math.PI/360)*(W<H?1.25:1);return [ty*W/H,ty];}
+function drawPano(){
+  if(!gl)return;const W=pc.clientWidth,H=pc.clientHeight,dpr=Math.min(devicePixelRatio,2);
+  if(pc.width!==Math.round(W*dpr)){pc.width=Math.round(W*dpr);pc.height=Math.round(H*dpr);}
+  gl.viewport(0,0,pc.width,pc.height);if(!texReady)return;
+  const {F,R,U}=basis(),[tx_,ty]=tans();
+  gl.uniform3fv(gl.getUniformLocation(prog,'F'),F);gl.uniform3fv(gl.getUniformLocation(prog,'R'),R);gl.uniform3fv(gl.getUniformLocation(prog,'U'),U);
+  gl.uniform2f(gl.getUniformLocation(prog,'T'),tx_,ty);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  // hotspots
+  const W2=pc.clientWidth/2,H2=pc.clientHeight/2;
+  document.querySelectorAll('#spots .spot').forEach(el=>{const d=JSON.parse(el.dataset.d);
+    const cz=d[0]*F[0]+d[1]*F[1]+d[2]*F[2];if(cz<.15){el.style.display='none';return;}
+    const cx=d[0]*R[0]+d[1]*R[1]+d[2]*R[2],cyv=d[0]*U[0]+d[1]*U[1]+d[2]*U[2];
+    el.style.display='';el.style.left=(W2+cx/(cz*tx_)*W2)+'px';el.style.top=(H2-cyv/(cz*ty)*H2)+'px';});
+}
+const cache={};
+function panoSrc(id){return `pano_${id}${big?'':'_s'}.jpg`;}
+async function openPano(id,fromId){
+  const P=byId[id];const fade=$('fade');
+  document.querySelectorAll('#places button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));
+  if(cur){fade.style.opacity=1;await new Promise(r=>setTimeout(r,reduce?0:350));}
+  $('load').style.display='';$('loadT').textContent='Loading '+P.n+'…';$('loadB').style.width='30%';
+  const im=cache[id]||(cache[id]=await loadImg(panoSrc(id)));
+  $('load').style.display='none';
+  gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  texReady=true;
+  // heading: keep walking direction if we came from a neighbour, else face the first neighbour
+  const ref=fromId?P.p.map((v,k)=>v-byId[fromId].p[k]):byId[P.to[0]].p.map((v,k)=>v-P.p[k]);
+  yaw=Math.atan2(ref[0],ref[1]);pitch=-.05;
+  if(fromId){yaw=Math.atan2(P.p[0]-byId[fromId].p[0],P.p[1]-byId[fromId].p[1]);}
+  cur=id;
+  const box=$('spots');box.innerHTML='';
+  P.to.forEach(t=>{const Q=byId[t];let d=[Q.p[0]-P.p[0],Q.p[1]-P.p[1],0];const L=Math.hypot(d[0],d[1])||1;
+    const k=Math.min(L,4.5)/L;d=[d[0]*k,d[1]*k,-1.45];const n=Math.hypot(...d);d=d.map(v=>v/n);
+    const up=Q.p[2]>P.p[2]+1,dn=Q.p[2]<P.p[2]-1;
+    const b=document.createElement('button');b.className='spot';b.dataset.d=JSON.stringify(d);
+    b.innerHTML=`<i><svg viewBox="0 0 16 16"><path d="${up?'M8 2l6 7H10v5H6V9H2z':dn?'M8 14l6-7H10V2H6v5H2z':'M8 2l6 7H10v5H6V9H2z'}"/></svg></i><b></b>`;
+    b.querySelector('b').textContent=Q.n+(up?' (upstairs)':dn?' (downstairs)':'');
+    b.setAttribute('aria-label','Go to '+Q.n);
+    b.addEventListener('click',()=>openPano(t,id));box.appendChild(b);});
+  drawPano();fade.style.opacity=0;
+}
+let pd=null;const pv=$('pv');
+pv.addEventListener('pointerdown',e=>{pd={x:e.clientX,y:e.clientY,yaw,pitch};pv.setPointerCapture(e.pointerId);});
+pv.addEventListener('pointermove',e=>{if(!pd)return;const [tx_,ty]=tans();const k=2*ty/pv.clientHeight;
+  yaw=pd.yaw-(e.clientX-pd.x)*k;pitch=Math.max(-1.45,Math.min(1.45,pd.pitch+(e.clientY-pd.y)*k));drawPano();});
+pv.addEventListener('pointerup',()=>pd=null);pv.addEventListener('pointercancel',()=>pd=null);
+pv.addEventListener('wheel',e=>{e.preventDefault();fov=Math.max(35,Math.min(100,fov*Math.exp(e.deltaY*.001)));drawPano();},{passive:false});
+addEventListener('keydown',e=>{if(!document.body.classList.contains('in'))return;
+  if(e.key==='ArrowLeft'){yaw-=.08;drawPano();}if(e.key==='ArrowRight'){yaw+=.08;drawPano();}
+  if(e.key==='ArrowUp'){pitch=Math.min(1.45,pitch+.06);drawPano();}if(e.key==='ArrowDown'){pitch=Math.max(-1.45,pitch-.06);drawPano();}});
+/* ---------------- UI ---------------- */
+PANOS.forEach(p=>{const b=document.createElement('button');b.dataset.id=p.id;b.setAttribute('aria-pressed','false');
+  b.innerHTML=`<img alt="" src="thumb_${p.id}.jpg"><span></span>`;b.querySelector('span').textContent=p.n;
+  b.addEventListener('click',()=>{setMode(true);openPano(p.id,null);});$('places').appendChild(b);});
+function setMode(inside){document.body.classList.toggle('in',inside);$('bOut').setAttribute('aria-pressed',!inside);$('bIn').setAttribute('aria-pressed',inside);
+  $('hint').innerHTML=inside?'Drag to look around · Tap the orange markers to move<br>Scroll to zoom':'Drag left/right to rotate<br>Drag up/down to change height · Scroll to zoom';
+  if(!inside){$('load').style.display=loadedN<TURN.n/8?'':'none';$('loadT').textContent='Loading model…';need=true;}
+  else if(!cur)openPano('garden',null);else drawPano();}
+$('bOut').addEventListener('click',()=>setMode(false));$('bIn').addEventListener('click',()=>{setMode(true);});
+addEventListener('resize',()=>{need=true;drawPano();});
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!document.body.classList.contains('in')){if(auto&&loadedN>=TURN.n){fi=(fi+dt*4)%TURN.n;need=true;}if(need){drawTurn();need=false;}}
+  requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+loadTurn();
+}
+</script>
+</body>
+</html>
