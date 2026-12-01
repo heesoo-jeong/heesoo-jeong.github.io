@@ -69,7 +69,7 @@ ss.querySelectorAll('.ss-arrow').forEach(b=>b.addEventListener('wheel',e=>{const
 renderSlide(0)}
 function renderSlide(){const p=activeProject,track=$('#ss-track');if(!track)return;
 track.style.transform=`translate3d(${-imageIndex*100}%,0,0)`;$('#ss-n').textContent=imageIndex+1;
-$('#ss').classList.toggle('on-text',p.slides[imageIndex].t==='text');$('#ss').classList.toggle('on-hero',p.slides[imageIndex].t==='hero');
+$('#ss').classList.toggle('on-text',p.slides[imageIndex].t==='text');$('#ss').classList.toggle('on-hero',p.slides[imageIndex].t==='hero');$('#ss').classList.toggle('on-dark',p.slides[imageIndex].t==='hero'&&['introvert'].includes(p.id));
 track.querySelectorAll('.ss-slide').forEach((el,i)=>{const v=el.querySelector('video');if(v){if(i===imageIndex){if(!matchMedia('(prefers-reduced-motion: reduce)').matches)v.play().catch(()=>{})}else v.pause()}if(Math.abs(i-imageIndex)<=2){const im=el.querySelector('img[loading=lazy]');if(im)im.loading='eager'}})}
 function changeSlide(direction){
 if(!activeProject||!activeProject.slides||!activeProject.slides.length||$('#project').hidden)return;
@@ -85,7 +85,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#hero-mode butto
 /* Edge arrows inside interactive heroes (tour, 3D): the iframe keeps its own buttons usable,
    and only empty space near the left/right edges acts as previous/next. */
 function wireEdgeNav(f){let d;try{d=f.contentDocument}catch(e){return}if(!d||d.__edge)return;d.__edge=1;
-const st=d.createElement('style');st.textContent="html.edge-l,html.edge-l *{cursor:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M54 16H5M17 4 5 16l12 12' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Cpath d='M54 16H5M17 4 5 16l12 12' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E\") 4 16,w-resize!important}html.edge-r,html.edge-r *{cursor:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M2 16h49M39 4l12 12-12 12' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Cpath d='M2 16h49M39 4l12 12-12 12' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E\") 52 16,e-resize!important}";(d.head||d.documentElement).appendChild(st);
+const st=d.createElement('style');st.textContent="html.edge-l,html.edge-l *{cursor:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M54 16H5M17 4 5 16l12 12' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E\") 4 16,w-resize!important}html.edge-r,html.edge-r *{cursor:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M2 16h49M39 4l12 12-12 12' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E\") 52 16,e-resize!important}";(d.head||d.documentElement).appendChild(st);
 const zone=e=>{if(e.target.closest&&e.target.closest('button,a,input,select,label,[role=button],.hint,.sub'))return 0;const w=d.documentElement.clientWidth,x=e.clientX,edge=Math.max(70,w*.12);return x<edge?-1:x>w-edge?1:0};
 let down=null;d.addEventListener('pointermove',e=>{const z=zone(e);d.documentElement.classList.toggle('edge-l',z<0);d.documentElement.classList.toggle('edge-r',z>0)},true);
 d.addEventListener('mouseleave',()=>d.documentElement.classList.remove('edge-l','edge-r'));
