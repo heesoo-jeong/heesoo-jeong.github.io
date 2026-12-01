@@ -96,16 +96,19 @@ body.in .ctxbtn{display:none}
 @media(max-width:760px){[data-embed] .hint,[data-embed] .sub{display:none!important}}
 </style>
 <style id="square-ui">
-.tabs{border-radius:0!important;border:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0!important;gap:6px}
-.tabs button{border-radius:0!important;box-sizing:border-box;border:2px solid #121212;background:rgba(255,255,255,.9);color:#121212!important;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important}
-.tabs button[aria-pressed=true],.tabs button:hover{background:#121212!important;color:#ffed00!important}
-.places{border-radius:0!important;border:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-.places button{border-radius:0!important;box-sizing:border-box;border:2px solid #121212;background:#fff}
-.places span{color:#121212;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important}
-.places button[aria-pressed=true]{box-shadow:none!important}.places button[aria-pressed=true] span,.places button:hover span{background:#121212;color:#ffed00}
-.spot i{border-radius:0!important;border:2px solid #121212!important;background:#ffed00!important;box-shadow:none!important;color:#121212}
-.spot b{border-radius:0!important;background:#121212!important;color:#fff;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important}
-.hint{padding:6px 10px!important;height:auto!important;line-height:1.35!important}.ctxbtn,.sub,.hint{border-radius:0!important;border:2px solid #121212!important;background:rgba(255,255,255,.92)!important;backdrop-filter:none!important;color:#121212!important;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important}
+.tabs{border-radius:0!important;border:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0!important;gap:18px}
+.tabs button{border-radius:0!important;border:0!important;background:transparent!important;color:#121212!important;height:auto!important;line-height:1!important;padding:0!important;font-size:28px!important;opacity:.3;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important;letter-spacing:-.05em!important}
+.tabs button[aria-pressed=true],.tabs button:hover{opacity:1}
+.places{border-radius:0!important;border:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+.places button{border-radius:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+.places span{background:transparent!important;color:#121212!important;padding:4px 0 0!important;font-size:16px!important;opacity:.45;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important;letter-spacing:-.05em!important}
+.places button[aria-pressed=true] span,.places button:hover span{opacity:1}
+.spot b{border-radius:0!important;background:transparent!important;color:#fff!important;font-size:18px!important;text-shadow:0 0 10px rgba(0,0,0,.6);font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important;letter-spacing:-.05em!important}
+.spot i{border-radius:0!important}
+.ctxbtn,.sub,.hint{border-radius:0!important;border:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;color:#121212!important;padding:0!important;height:auto!important;line-height:1.25!important;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important;letter-spacing:-.05em!important}
+.ctxbtn{font-size:18px!important;opacity:.6}.ctxbtn:hover{opacity:1}
+.hint,.sub{font-size:14px!important;opacity:.6}
+@media(max-width:700px){.tabs button{font-size:20px!important}.places span{font-size:11px!important}}
 </style></head>
 <body>
 <div class="view" id="tv"><canvas id="tc" aria-label="Exterior model. Drag left and right to rotate, up and down to change the viewing height"></canvas></div>
