@@ -149,6 +149,15 @@ const projectSlides = {
     I('structure', 5, 'Facade details / types A–C'),
   ] },
 
+  housing: { name: 'Gileum Start-up Complex', slides: [
+    T({ kicker: 'Housing + start-ups · Gileum', title: 'Start-up Complex', sub: 'Opened interstice and layered life', body: [
+      'An open platform that brings housing and start-ups together. Centred on continuous circulation and an arcade, the project builds an urban scene where work, living and daily life intersect.',
+      'By lifting and carving out the mass, pedestrian flow is drawn into the site, while the residential units above coexist within one skyline.',
+      'The building sits at the centre of the Youth Start-up Axis, between the corner building on the V-shaped site and the open building next to the department store. Rather than an isolated icon, it is an experiential node that completes the axis.',
+      'The axis is meant to make entrepreneurship visible. Start-up offices and showrooms share one building, so the whole process happens in one place and is seen by people passing through.',
+      'At ground level the pedestrian axis runs straight through the building as a semi-outdoor arcade. A curving canopy guides movement, and a circular space at the crossing invites people to pause.',
+      'The residential mass above is composed on a pixelated orthogonal grid. Subtracting and shifting units opens terraces and an elevated garden for residents.'] }),
+  ] },
   pavilion: { name: 'Strawberry Pavilion', slides: [
     I('pavilion', 1, 'Strawberry Pavilion'),
     T({ kicker: 'Pavilion', title: 'Strawberry Pavilion', sub: 'Spatial & structural study', body: [
