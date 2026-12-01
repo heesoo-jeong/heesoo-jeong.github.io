@@ -26,13 +26,7 @@ $('#index').hidden=hash!=='#index';$('#about').hidden=!isAbout;
 document.body.classList.toggle('no-scroll',hash==='#index'||isAbout);
 const id=hash.startsWith('#project/')?hash.slice(9):null,p=projects.find(x=>x.id===(id==='reframe'?'concrete':id));
 $('#home').hidden=!!p;$('#project').hidden=!p;document.body.classList.toggle('project-view',!!p);
-if(p){activeProject=p;imageIndex=0;const detail=projectSlides[p.id];p.slides=detail?detail.slides:p.pages.map((pg,i)=>({t:'img',src:imageSource(pg),cap:p.captions[i]||p.title}));const name=detail?detail.name:p.title,n=p.slides.length;
-$('#project').innerHTML=`<div class="detail-masthead"><a class="detail-name" href="#index">heesoo</a><nav aria-label="프로젝트 메뉴"><a href="#index">Projects List</a><span>/</span><a href="#about">About</a><span>/</span><a href="#contact">Contact</a><span>/</span><a href="#" data-home>Home</a></nav></div><article class="project-slider" aria-label="${name} 갤러리"><div class="slide-stage ${n?'':'is-empty'}"><div class="frame" id="frame">${n?'':`<div class="empty-project">준비 중</div>`}</div><button class="slide-zone slide-left" id="slide-previous" aria-label="이전"><span>←</span></button><button class="slide-zone slide-right" id="slide-next" aria-label="다음"><span>→</span></button></div><div class="slide-caption"><h1>${name}</h1><div class="slide-status" aria-live="polite"><span id="slide-count"></span><span id="slide-label"></span></div></div></article>`;
-$('#project').querySelector('[data-home]').onclick=e=>{e.preventDefault();goHome()};
-$('#slide-previous').onclick=()=>changeSlide(-1);$('#slide-next').onclick=()=>changeSlide(1);
-let slideStart=null;$('.slide-stage').addEventListener('touchstart',e=>slideStart=e.changedTouches[0].clientX,{passive:true});$('.slide-stage').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-slideStart;if(Math.abs(dx)>50){e.preventDefault();changeSlide(dx<0?1:-1)}},{passive:false});
-if(n)renderSlide(0);
-window.scrollTo(0,0);$('#film').pause();document.title=name+' — heesoo';
+if(p){activeProject=p;imageIndex=0;buildSlider(p);window.scrollTo(0,0);$('#film').pause();document.title=(projectSlides[p.id]?projectSlides[p.id].name:p.title)+' — heesoo';
 }else{document.title='heesoo — Selected Works';if(featuredProjects[current].video&&!matchMedia('(prefers-reduced-motion: reduce)').matches)$('#film').play().catch(()=>{})}
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -43,16 +37,36 @@ if(s.t==='embed')return `<iframe class="plate" src="${esc(s.src)}" title="${esc(
 const rows=(s.rows||[]).map(r=>`<div class="tp-row"><span>${esc(r[0])}</span><p>${esc(r[1])}</p></div>`).join('');
 const body=(s.body||[]).map(b=>`<p>${esc(b)}</p>`).join('');
 return `<div class="plate text-plate">${s.kicker?`<p class="tp-kicker">${esc(s.kicker)}</p>`:''}<h2>${esc(s.title)}</h2>${s.sub?`<p class="tp-sub">${esc(s.sub)}</p>`:''}${rows?`<div class="tp-rows">${rows}</div>`:''}${body?`<div class="tp-body">${body}</div>`:''}</div>`}
-function renderSlide(direction){
-const p=activeProject,s=p.slides[imageIndex],f=$('#frame');
-f.innerHTML=slideHTML(s,imageIndex);$('.slide-stage').classList.toggle('interactive',s.t==='embed');
-$('#slide-count').textContent=(imageIndex+1)+' / '+p.slides.length;$('#slide-label').textContent=s.t==='text'?'':(s.cap||'');
-const nx=p.slides[(imageIndex+1)%p.slides.length];if(nx&&nx.t==='img'){const im=new Image();im.src=nx.src}
-if(direction&&!matchMedia('(prefers-reduced-motion: reduce)').matches){f.getAnimations().forEach(a=>a.cancel());f.animate([{opacity:0,transform:'translateX('+direction*25+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:220,easing:'ease-out'})}
-}
+const pdfPages={moly:[4,13],archive:[14,18],library:[19,23],cat:[24,28],structure:[29,30],pavilion:[31,31],concrete:[32,33]};
+const heroImg={structure:'assets/structure.webp'};
+function sliderData(p){const d=projectSlides[p.id],name=d?d.name:p.title,list=[];
+const mob=matchMedia('(max-width: 800px)').matches;
+if(p.video)list.push({t:'hero',video:(mob&&p.mobileVideo)?p.mobileVideo:p.video,poster:p.poster||''});
+else list.push({t:'hero',img:heroImg[p.id]||(typeof p.pages[0]==='string'&&!['library','concrete','pavilion'].includes(p.id)?imageSource(p.pages[0]):'assets/'+p.id+'.webp')});
+const Ts=d?d.slides.filter(x=>x.t==='text'):[];
+if(Ts.length){const paras=[],cred=[];const f=Ts[0];if(f.sub)paras.push(f.sub+'.');(f.rows||[]).forEach(r=>{if(/^(why|how|what)$/i.test(r[0]))paras.push(r[1]);else cred.push(r)});Ts.forEach(t=>(t.body||[]).forEach(b=>paras.push(b)));
+if(f.kicker)cred.unshift(['Project',f.kicker]);if(p.type)cred.push(['Type',p.type]);list.push({t:'text',paras,cred})}
+if(pdfPages[p.id]){const[a,b]=pdfPages[p.id];for(let n=a;n<=b;n++)list.push({t:'page',src:`assets/pf/pf-${String(n).padStart(2,'0')}.webp`})}
+else if(d)d.slides.filter(x=>x.t==='img').forEach(x=>list.push({t:'page',src:x.src}));
+return{name,list}}
+function slideMarkup(s,i,name){
+if(s.t==='hero')return `<div class="ss-slide ss-hero">${s.video?`<video src="${esc(s.video)}" poster="${esc(s.poster)}" muted loop playsinline preload="auto" aria-label="${esc(name)}"></video>`:`<img src="${esc(s.img)}" alt="${esc(name)}" fetchpriority="high">`}</div>`;
+if(s.t==='text')return `<div class="ss-slide ss-text"><div class="ss-text-in"><input type="checkbox" id="ss-tab" hidden><div class="ss-tab ss-tab-a">${s.paras.map(t=>`<p>${esc(t)}</p>`).join('')}${s.cred.length?`<label class="ss-tab-btn" for="ss-tab">View Credits</label>`:''}</div>${s.cred.length?`<div class="ss-tab ss-tab-b"><ul class="ss-credits">${s.cred.map(r=>`<li><h6>${esc(r[0])}</h6><p>${esc(r[1])}</p></li>`).join('')}</ul><label class="ss-tab-btn" for="ss-tab">View Text</label></div>`:''}</div></div>`;
+return `<div class="ss-slide ss-page"><img src="${esc(s.src)}" alt="${esc(name)} — ${i}" loading="${i<4?'eager':'lazy'}"></div>`}
+function buildSlider(p){const{name,list}=sliderData(p);p.slides=list;const n=list.length;
+$('#project').innerHTML=`<div class="ss" id="ss"><h1 class="ss-title">${esc(name)}</h1><div class="ss-count" aria-live="polite"><span id="ss-n">1</span> / ${n}</div><div class="ss-track" id="ss-track">${list.map((s,i)=>slideMarkup(s,i,name)).join('')}</div><button class="ss-arrow ss-left" id="slide-previous" aria-label="Previous"></button><button class="ss-arrow ss-right" id="slide-next" aria-label="Next"></button><footer class="ss-foot"><a class="ss-logo" href="#" data-home>heesoo</a><nav aria-label="Menu"><a href="#index">Projects</a><a href="#about">About</a><a href="#contact">Contact</a></nav></footer></div>`;
+$('#project').querySelector('[data-home]').onclick=e=>{e.preventDefault();goHome()};
+$('#slide-previous').onclick=()=>changeSlide(-1);$('#slide-next').onclick=()=>changeSlide(1);
+let sx=null,sy=null;const ss=$('#ss');ss.addEventListener('touchstart',e=>{sx=e.changedTouches[0].clientX;sy=e.changedTouches[0].clientY},{passive:true});ss.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)){e.preventDefault();changeSlide(dx<0?1:-1)}},{passive:false});
+ss.querySelectorAll('.ss-arrow').forEach(b=>b.addEventListener('wheel',e=>{const t=ss.querySelectorAll('.ss-slide')[imageIndex];const sc=t&&t.querySelector('.ss-text-in');if(sc){sc.scrollTop+=e.deltaY;e.preventDefault()}},{passive:false}));
+renderSlide(0)}
+function renderSlide(){const p=activeProject,track=$('#ss-track');if(!track)return;
+track.style.transform=`translate3d(${-imageIndex*100}%,0,0)`;$('#ss-n').textContent=imageIndex+1;
+$('#ss').classList.toggle('on-text',p.slides[imageIndex].t==='text');$('#ss').classList.toggle('on-hero',p.slides[imageIndex].t==='hero');
+track.querySelectorAll('.ss-slide').forEach((el,i)=>{const v=el.querySelector('video');if(v){if(i===imageIndex){if(!matchMedia('(prefers-reduced-motion: reduce)').matches)v.play().catch(()=>{})}else v.pause()}if(Math.abs(i-imageIndex)<=2){const im=el.querySelector('img[loading=lazy]');if(im)im.loading='eager'}})}
 function changeSlide(direction){
 if(!activeProject||!activeProject.slides||!activeProject.slides.length||$('#project').hidden)return;
-imageIndex=(imageIndex+direction+activeProject.slides.length)%activeProject.slides.length;renderSlide(direction);
+imageIndex=(imageIndex+direction+activeProject.slides.length)%activeProject.slides.length;renderSlide();
 }
 function updateImage(){const p=activeProject;if(imageIndex===-1){$('#large-image').src='assets/'+p.id+'.webp';$('#large-image').alt=p.title;$('#image-caption').textContent=p.title;return}$('#large-image').src=imageSource(p.pages[imageIndex]);$('#large-image').alt=p.captions[imageIndex]||p.title+' 도면 및 이미지';$('#image-caption').textContent=`${imageIndex+1} / ${p.pages.length} — ${p.captions[imageIndex]||p.title}`}
 function openImage(n,b){imageIndex=n;returnFocus=b;updateImage();$('#lightbox').showModal();document.body.classList.add('no-scroll')}
