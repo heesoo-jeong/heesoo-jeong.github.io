@@ -130,3 +130,5 @@
 #quad[hidden],#tiles[hidden]{display:none!important}
 
 .cat-hero #film{object-position:50% 62%}@media(max-width:800px){.cat-hero #film{object-position:66% 50%}}
+
+.hero-arrow{position:absolute;top:0;bottom:0;width:50%;z-index:4;background:transparent}.hero-arrow:hover{opacity:1}.hero-arrow:focus-visible{outline:none}.hero-left{left:0;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M54 16H5M17 4 5 16l12 12' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Cpath d='M54 16H5M17 4 5 16l12 12' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E") 4 16,w-resize}.hero-right{right:0;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M2 16h49M39 4l12 12-12 12' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Cpath d='M2 16h49M39 4l12 12-12 12' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E") 52 16,e-resize}.hero .hero-bottom{z-index:5}.interactive-hero .hero-arrow,.tiles-hero .hero-arrow{width:9%}
