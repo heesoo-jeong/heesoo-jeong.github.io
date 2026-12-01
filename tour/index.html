@@ -113,6 +113,12 @@ body.in .ctxbtn{display:none}
 .ctxbtn{font-size:18px!important;opacity:.6}.ctxbtn:hover{opacity:1}
 .hint,.sub{font-size:14px!important;opacity:.6}
 @media(max-width:700px){.places{gap:12px!important}.tabs button{font-size:20px!important}.places span{font-size:11px!important}}
+
+@media(min-width:701px){
+.places{top:0!important;bottom:118px!important;height:auto!important;max-height:none!important;transform:none!important;justify-content:space-evenly!important;gap:0!important;padding:0!important;overflow:visible!important;right:max(2vw,18px)!important}
+.places button{width:calc(12vh * 1.12)!important;flex:none}
+.places img{width:calc(12vh * 1.12)!important;height:12vh!important;object-fit:cover}
+}
 </style></head>
 <body>
 <div class="view" id="tv"><canvas id="tc" aria-label="Exterior model. Drag left and right to rotate, up and down to change the viewing height"></canvas></div>
