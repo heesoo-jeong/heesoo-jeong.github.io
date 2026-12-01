@@ -99,7 +99,7 @@ body.in .ctxbtn{display:none}
 .tabs{border-radius:0!important;border:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0!important;gap:18px}
 .tabs button{border-radius:0!important;border:0!important;background:transparent!important;color:#121212!important;height:auto!important;line-height:1!important;padding:0!important;font-size:28px!important;opacity:.3;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important;letter-spacing:-.05em!important}
 .tabs button[aria-pressed=true],.tabs button:hover{opacity:1}
-.places{border-radius:0!important;border:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+.places{gap:34px!important;max-height:calc(100% - 140px)!important;border-radius:0!important;border:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
 .places button{border-radius:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
 .places span{background:transparent!important;color:#121212!important;padding:4px 0 0!important;font-size:16px!important;opacity:.45;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important;letter-spacing:-.05em!important}
 .places button[aria-pressed=true] span,.places button:hover span{opacity:1}
@@ -108,7 +108,7 @@ body.in .ctxbtn{display:none}
 .ctxbtn,.sub,.hint{border-radius:0!important;border:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;color:#121212!important;padding:0!important;height:auto!important;line-height:1.25!important;font-family:Arial,'Helvetica Neue',sans-serif!important;font-weight:700!important;letter-spacing:-.05em!important}
 .ctxbtn{font-size:18px!important;opacity:.6}.ctxbtn:hover{opacity:1}
 .hint,.sub{font-size:14px!important;opacity:.6}
-@media(max-width:700px){.tabs button{font-size:20px!important}.places span{font-size:11px!important}}
+@media(max-width:700px){.places{gap:12px!important}.tabs button{font-size:20px!important}.places span{font-size:11px!important}}
 </style></head>
 <body>
 <div class="view" id="tv"><canvas id="tc" aria-label="Exterior model. Drag left and right to rotate, up and down to change the viewing height"></canvas></div>
