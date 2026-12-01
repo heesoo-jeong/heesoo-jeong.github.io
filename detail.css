@@ -136,6 +136,8 @@ body{overflow:hidden}
 .ss-lang button{min-width:2.6em;height:1.8em;padding:0 .5em;border:2px solid #121212;border-radius:0;background:transparent;color:#121212;font:inherit;font-size:.72em;letter-spacing:0;line-height:1}
 .ss-lang button[aria-pressed=true]{background:#121212;color:#ffed00}.ss-lang button:hover{opacity:1;background:#121212;color:#ffed00}
 .ss-tab[lang=ko],.ss-tab[lang=ja]{letter-spacing:-.01em;line-height:1.5;word-break:keep-all}
+.ss-tab[lang=ko]{font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:750;letter-spacing:-.025em;line-height:1.45}
+.ss-tab[lang=ko] .ss-lang button{font-family:Arial,'Helvetica Neue',sans-serif;font-weight:700}
 @media(max-width:800px){.ss{--pad:16px;--fs:30px;--top:66px;--bot:96px}
 .ss-count{top:16px;gap:8px}
 .ss-bottom{bottom:18px;grid-template-columns:minmax(0,1fr);gap:6px}
