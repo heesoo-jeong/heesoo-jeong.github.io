@@ -44,14 +44,20 @@ const mob=matchMedia('(max-width: 800px)').matches;
 if(p.video)list.push({t:'hero',video:(mob&&p.mobileVideo)?p.mobileVideo:p.video,poster:p.poster||''});
 else list.push({t:'hero',img:heroImg[p.id]||(typeof p.pages[0]==='string'&&!['library','concrete','pavilion'].includes(p.id)?imageSource(p.pages[0]):'assets/'+p.id+'.webp')});
 const Ts=d?d.slides.filter(x=>x.t==='text'):[];
-if(Ts.length){const paras=[],cred=[];const f=Ts[0];if(f.sub)paras.push(f.sub+'.');(f.rows||[]).forEach(r=>{if(/^(why|how|what)$/i.test(r[0]))paras.push(r[1]);else cred.push(r)});Ts.forEach(t=>(t.body||[]).forEach(b=>paras.push(b)));
-if(f.kicker)cred.unshift(['Project',f.kicker]);if(p.type)cred.push(['Type',p.type]);list.push({t:'text',paras,cred})}
+if(Ts.length){const paras=[],rows=[],cred=[];const f=Ts[0];if(f.sub)paras.push(f.sub+'.');(f.rows||[]).forEach(r=>{if(/^(why|how|what)$/i.test(r[0]))paras.push(r[1]);else rows.push(r)});Ts.forEach(t=>(t.body||[]).forEach(b=>paras.push(b)));
+if(f.kicker)cred.push(['Project',f.kicker,0]);if(p.type)cred.push(['Type',p.type,1]);rows.forEach((r,i)=>cred.push([r[0],r[1],2+i]));list.push({t:'text',id:p.id,paras,cred})}
 if(pdfPages[p.id]){const[a,b]=pdfPages[p.id];for(let n=a;n<=b;n++)list.push({t:'page',src:`assets/pf/pf-${String(n).padStart(2,'0')}.webp`})}
 else if(d)d.slides.filter(x=>x.t==='img').forEach(x=>list.push({t:'page',src:x.src}));
 return{name,list}}
+let textLang='en';
+function textInner(s){const L=textLang,tr=L!=='en'&&typeof projectText!=='undefined'&&projectText[s.id]&&projectText[s.id][L],ui=(typeof i18nUI!=='undefined'&&i18nUI[L])||{credits:'View Credits',text:'View Text',labels:{}};
+const paras=tr?tr.paras:s.paras;const cred=s.cred.map(([l,v,k])=>[(ui.labels&&ui.labels[l])||l,(tr&&tr.cred&&tr.cred[k])||v]).filter(r=>r[1]);
+const bar=`<div class="ss-lang" role="group" aria-label="Language">${[['en','EN'],['ko','KR'],['ja','JP']].map(([k,t])=>`<button type="button" data-lang="${k}" aria-pressed="${k===L}">${t}</button>`).join('')}</div>`;
+return `<input type="checkbox" id="ss-tab" hidden><div class="ss-tab ss-tab-a" lang="${L}">${bar}${paras.map(t=>`<p>${esc(t)}</p>`).join('')}${cred.length?`<label class="ss-tab-btn" for="ss-tab">${esc(ui.credits)}</label>`:''}</div>${cred.length?`<div class="ss-tab ss-tab-b" lang="${L}">${bar}<ul class="ss-credits">${cred.map(r=>`<li><h6>${esc(r[0])}</h6><p>${esc(r[1])}</p></li>`).join('')}</ul><label class="ss-tab-btn" for="ss-tab">${esc(ui.text)}</label></div>`:''}`}
+document.addEventListener('click',e=>{const b=e.target.closest('.ss-lang button');if(!b||!activeProject)return;textLang=b.dataset.lang;const t=activeProject.slides.find(x=>x.t==='text'),box=document.querySelector('.ss-text-in');if(t&&box){const credOpen=box.querySelector('#ss-tab')?.checked;box.innerHTML=textInner(t);if(credOpen)box.querySelector('#ss-tab').checked=true}});
 function slideMarkup(s,i,name){
 if(s.t==='hero')return `<div class="ss-slide ss-hero">${s.video?`<video src="${esc(s.video)}" poster="${esc(s.poster)}" muted loop playsinline preload="auto" aria-label="${esc(name)}"></video>`:`<img src="${esc(s.img)}" alt="${esc(name)}" fetchpriority="high">`}</div>`;
-if(s.t==='text')return `<div class="ss-slide ss-text"><div class="ss-text-in"><input type="checkbox" id="ss-tab" hidden><div class="ss-tab ss-tab-a">${s.paras.map(t=>`<p>${esc(t)}</p>`).join('')}${s.cred.length?`<label class="ss-tab-btn" for="ss-tab">View Credits</label>`:''}</div>${s.cred.length?`<div class="ss-tab ss-tab-b"><ul class="ss-credits">${s.cred.map(r=>`<li><h6>${esc(r[0])}</h6><p>${esc(r[1])}</p></li>`).join('')}</ul><label class="ss-tab-btn" for="ss-tab">View Text</label></div>`:''}</div></div>`;
+if(s.t==='text')return `<div class="ss-slide ss-text"><div class="ss-text-in">${textInner(s)}</div></div>`;
 return `<div class="ss-slide ss-page"><img src="${esc(s.src)}" alt="${esc(name)} — ${i}" loading="${i<4?'eager':'lazy'}"></div>`}
 function buildSlider(p){const{name,list}=sliderData(p);p.slides=list;const n=list.length;
 $('#project').innerHTML=`<div class="ss" id="ss"><div class="ss-count" aria-live="polite"><span id="ss-n">1</span><span>/</span><span>${n}</span></div><div class="ss-track" id="ss-track">${list.map((s,i)=>slideMarkup(s,i,name)).join('')}</div><button class="ss-arrow ss-left" id="slide-previous" aria-label="Previous"></button><button class="ss-arrow ss-right" id="slide-next" aria-label="Next"></button><div class="ss-bottom"><a class="ss-name" href="#" data-home>heesoo</a><a class="ss-title" href="#index">${esc(p.title)}</a></div></div>`;
