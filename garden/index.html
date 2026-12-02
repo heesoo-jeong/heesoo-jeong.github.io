@@ -80,7 +80,8 @@
   #hint{position:fixed;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
   @media (max-width:640px){
     #tools{top:10px;left:10px}
-    #top{left:62px;transform:none}
+    #top{left:62px;transform:none;gap:6px;flex-direction:column;align-items:flex-start}
+    .seg button{padding:0 10px}
     #brand{display:none}
     #panel{bottom:calc(env(safe-area-inset-bottom) + 8px);width:calc(100% - 16px);padding:8px}
     #bar{flex-wrap:wrap;gap:8px}
@@ -110,6 +111,7 @@
 
 <div id="top" class="ui">
   <div class="pill seg"><button data-view="plan">평면</button><button data-view="3d" class="on">3D</button></div>
+  <div class="pill seg"><button data-fx="paint" class="on" title="유화 필터 (O)">유화</button><button data-fx="plain">기본</button></div>
 </div>
 
 <div id="right" class="ui">
@@ -148,31 +150,31 @@ import { OrbitControls } from './lib/OrbitControls.js';
    h: 개화기 높이(m), bloom: [시작월, 끝월] */
 const SP = {
   eoksae:   {ko:'억새', la:'Miscanthus sinensis', type:'grass', head:'plume', h:1.6, w:.75, bloom:[9,10], fl:'#e6dcc6', leaf:'#76875a', fall:'#c9a56e', heads:5},
-  sukeuryeong:{ko:'수크령', la:'Pennisetum alopecuroides', type:'grass', head:'plume', h:.75, w:.55, bloom:[8,10], fl:'#b59a8a', leaf:'#7f9160', fall:'#c7aa75', heads:6},
+  sukeuryeong:{brush:true,ko:'수크령', la:'Pennisetum alopecuroides', type:'grass', head:'plume', h:.75, w:.55, bloom:[8,10], fl:'#b59a8a', leaf:'#7f9160', fall:'#c7aa75', heads:6},
   molinia:  {ko:'몰리니아', la:'Molinia caerulea', type:'grass', head:'plume', h:1.1, w:.45, bloom:[8,9], fl:'#9b8a6a', leaf:'#6f8556', fall:'#d4a85c', heads:7, thin:true},
   saechoo:  {ko:'사초', la:'Carex', type:'grass', head:'none', h:.35, w:.4, bloom:[5,5], fl:'#8a8a5f', leaf:'#8c9a5c', fall:'#a5965e', heads:0, ever:true},
   stipa:    {ko:'나래새', la:'Stipa tenuissima', type:'grass', head:'plume', h:.55, w:.4, bloom:[6,8], fl:'#e8dcb0', leaf:'#a9b276', fall:'#dccb94', heads:8, thin:true},
-  echinacea:{ko:'에키네시아', la:'Echinacea purpurea', type:'clump', head:'daisy', h:.9, w:.45, bloom:[7,8], fl:'#c86b98', leaf:'#5e7a45', heads:4},
-  rudbeckia:{ko:'루드베키아', la:'Rudbeckia fulgida', type:'clump', head:'daisy', h:.7, w:.45, bloom:[7,9], fl:'#e9b62c', leaf:'#5a7542', heads:6},
-  helenium: {ko:'헬레니움', la:'Helenium', type:'clump', head:'daisy', h:1.0, w:.45, bloom:[8,9], fl:'#d0642c', leaf:'#5e7745', heads:6},
-  gujeolcho:{ko:'구절초', la:'Chrysanthemum zawadskii', type:'clump', head:'daisy', h:.5, w:.4, bloom:[9,10], fl:'#f4efe6', leaf:'#6c8450', heads:7},
-  ssukbu:   {ko:'쑥부쟁이', la:'Aster yomena', type:'clump', head:'daisy', h:.8, w:.45, bloom:[9,10], fl:'#a99ad0', leaf:'#5f7a4a', heads:8, small:true},
-  sangguk:  {ko:'산국', la:'Chrysanthemum boreale', type:'clump', head:'daisy', h:.9, w:.45, bloom:[10,10], fl:'#f0cf3e', leaf:'#617c47', heads:10, small:true},
+  echinacea:{petals:14,droop:.55,cc:'#9a4a18',cone:1.6,hsz:1.15,ko:'에키네시아', la:'Echinacea purpurea', type:'clump', head:'daisy', h:.9, w:.45, bloom:[7,8], fl:'#c86b98', leaf:'#5e7a45', heads:4},
+  rudbeckia:{petals:13,droop:.22,cc:'#2a1a10',cone:1.2,ko:'루드베키아', la:'Rudbeckia fulgida', type:'clump', head:'daisy', h:.7, w:.45, bloom:[7,9], fl:'#e9b62c', leaf:'#5a7542', heads:6},
+  helenium: {petals:12,droop:.5,cc:'#5b3416',cone:1.5,hsz:.85,ko:'헬레니움', la:'Helenium', type:'clump', head:'daisy', h:1.0, w:.45, bloom:[8,9], fl:'#d0642c', leaf:'#5e7745', heads:6},
+  gujeolcho:{petals:17,droop:-.05,cc:'#e9c23c',cone:.6,ko:'구절초', la:'Chrysanthemum zawadskii', type:'clump', head:'daisy', h:.5, w:.4, bloom:[9,10], fl:'#f4efe6', leaf:'#6c8450', heads:7},
+  ssukbu:   {petals:20,droop:0,cc:'#e8c444',cone:.6,hsz:.62,ko:'쑥부쟁이', la:'Aster yomena', type:'clump', head:'daisy', h:.8, w:.45, bloom:[9,10], fl:'#a99ad0', leaf:'#5f7a4a', heads:8, small:true},
+  sangguk:  {petals:10,droop:0,cc:'#d9a91f',cone:.9,hsz:.42,ko:'산국', la:'Chrysanthemum boreale', type:'clump', head:'daisy', h:.9, w:.45, bloom:[10,10], fl:'#f0cf3e', leaf:'#617c47', heads:10, small:true},
   salvia:   {ko:'살비아 네모로사', la:'Salvia nemorosa', type:'clump', head:'spike', h:.55, w:.4, bloom:[5,7], fl:'#5b4aa0', leaf:'#5b7748', heads:7},
   agastache:{ko:'아가스타케', la:'Agastache', type:'clump', head:'spike', h:.9, w:.4, bloom:[7,9], fl:'#7d6bb8', leaf:'#62804c', heads:6},
-  veronicastrum:{ko:'냉초', la:'Veronicastrum', type:'clump', head:'spike', h:1.5, w:.45, bloom:[7,8], fl:'#d9d2ea', leaf:'#4f6d3f', heads:6, tall:true},
-  liatris:  {ko:'리아트리스', la:'Liatris spicata', type:'clump', head:'spike', h:.8, w:.3, bloom:[7,8], fl:'#a2479a', leaf:'#5d7a45', heads:4, tall:true},
-  perovskia:{ko:'러시안 세이지', la:'Perovskia', type:'clump', head:'spike', h:1.0, w:.5, bloom:[7,9], fl:'#9aa6d6', leaf:'#a0ad9a', heads:9, thin:true},
+  veronicastrum:{hsz:1.25,ko:'냉초', la:'Veronicastrum', type:'clump', head:'spike', h:1.5, w:.45, bloom:[7,8], fl:'#d9d2ea', leaf:'#4f6d3f', heads:6, tall:true},
+  liatris:  {hsz:1.3,ko:'리아트리스', la:'Liatris spicata', type:'clump', head:'spike', h:.8, w:.3, bloom:[7,8], fl:'#a2479a', leaf:'#5d7a45', heads:4, tall:true},
+  perovskia:{hsz:.9,airy:true,ko:'러시안 세이지', la:'Perovskia', type:'clump', head:'spike', h:1.0, w:.5, bloom:[7,9], fl:'#9aa6d6', leaf:'#a0ad9a', heads:9, thin:true},
   kkotbeom: {ko:'꽃범의꼬리', la:'Physostegia', type:'clump', head:'spike', h:.8, w:.4, bloom:[8,9], fl:'#e0a6c0', leaf:'#5c7a46', heads:5},
-  eryngium: {ko:'에린지움', la:'Eryngium planum', type:'clump', head:'globe', h:.8, w:.4, bloom:[7,8], fl:'#7f9bc6', leaf:'#7b8f86', heads:9, small:true},
-  jeolgut:  {ko:'절굿대', la:'Echinops setifer', type:'clump', head:'globe', h:1.1, w:.45, bloom:[7,8], fl:'#6f86c4', leaf:'#6f826a', heads:4},
+  eryngium: {hsz:.7,ko:'에린지움', la:'Eryngium planum', type:'clump', head:'globe', h:.8, w:.4, bloom:[7,8], fl:'#7f9bc6', leaf:'#7b8f86', heads:9, small:true},
+  jeolgut:  {hsz:1.15,ko:'절굿대', la:'Echinops setifer', type:'clump', head:'globe', h:1.1, w:.45, bloom:[7,8], fl:'#6f86c4', leaf:'#6f826a', heads:4},
   allium:   {ko:'알리움', la:'Allium', type:'clump', head:'globe', h:.8, w:.25, bloom:[5,6], fl:'#9a5fb5', leaf:'#78905a', heads:1, big:true},
   achillea: {ko:'톱풀', la:'Achillea', type:'clump', head:'umbel', h:.7, w:.4, bloom:[6,8], fl:'#e5c45a', leaf:'#7a8d5f', heads:5},
   achilleaP:{ko:'분홍 톱풀', la:'Achillea millefolium', type:'clump', head:'umbel', h:.6, w:.4, bloom:[6,8], fl:'#e3a3ac', leaf:'#76895c', heads:5},
   sedum:    {ko:'꿩의비름', la:'Hylotelephium', type:'clump', head:'umbel', h:.5, w:.4, bloom:[8,10], fl:'#c7838c', leaf:'#8aa07c', heads:4},
-  verbena:  {ko:'버베나', la:'Verbena bonariensis', type:'clump', head:'umbel', h:1.4, w:.3, bloom:[7,10], fl:'#8a56b0', leaf:'#5b7744', heads:5, thin:true, small:true, tall:true},
-  stachys:  {ko:'램스이어', la:"Stachys byzantina", type:'clump', head:'spike', h:.35, w:.45, bloom:[6,6], fl:'#b9a2c4', leaf:'#bfc4b4', heads:3, ever:true},
-  sanguisorba:{ko:'오이풀', la:'Sanguisorba', type:'clump', head:'spike', h:1.2, w:.4, bloom:[8,9], fl:'#7d2c3c', leaf:'#5a7646', heads:9, small:true, thin:true},
+  verbena:  {hsz:.55,ko:'버베나', la:'Verbena bonariensis', type:'clump', head:'umbel', h:1.4, w:.3, bloom:[7,10], fl:'#8a56b0', leaf:'#5b7744', heads:5, thin:true, small:true, tall:true},
+  stachys:  {hsz:.7,ko:'램스이어', la:"Stachys byzantina", type:'clump', head:'spike', h:.35, w:.45, bloom:[6,6], fl:'#b9a2c4', leaf:'#bfc4b4', heads:3, ever:true},
+  sanguisorba:{hsz:.5,ko:'오이풀', la:'Sanguisorba', type:'clump', head:'spike', h:1.2, w:.4, bloom:[8,9], fl:'#7d2c3c', leaf:'#5a7646', heads:9, small:true, thin:true},
 };
 
 /* ───────────── 구성(믹스) ───────────── */
@@ -213,7 +215,7 @@ scene.background=C('#ece8df');
 scene.fog=new THREE.Fog(0xece8df,38,80);
 
 const persp=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,300);
-persp.position.set(10.5,8.5,13.5);
+persp.position.set(7.2,5.2,9.6);
 const ortho=new THREE.OrthographicCamera(-1,1,1,-1,.1,300);
 ortho.position.set(0,60,0.001); ortho.zoom=1;
 let camera=persp;
@@ -221,7 +223,7 @@ function sizeOrtho(){const a=innerWidth/innerHeight,h=Math.max(11,8.5/a);ortho.l
 sizeOrtho();
 
 const controls=new OrbitControls(persp,renderer.domElement);
-controls.target.set(innerWidth<innerHeight?.8:2.5,0,-1); controls.enableDamping=true; controls.dampingFactor=.08;
+controls.target.set(innerWidth<innerHeight?.4:1.6,.3,-.6); controls.enableDamping=true; controls.dampingFactor=.08;
 controls.maxPolarAngle=Math.PI*.47; controls.minDistance=4; controls.maxDistance=60;
 if(innerWidth/innerHeight<1){const d=persp.position.clone().sub(controls.target);persp.position.copy(controls.target).add(d.multiplyScalar(Math.min(1.9,.95/(innerWidth/innerHeight))))}
 const controlsO=new OrbitControls(ortho,renderer.domElement);
@@ -241,34 +243,119 @@ ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
 const grid=new THREE.GridHelper(80,80,0xd6d0c2,0xddd8cc); grid.position.y=.002; scene.add(grid);
 const grid5=new THREE.GridHelper(80,16,0xc9c2b1,0xc9c2b1); grid5.position.y=.003; scene.add(grid5);
 
-/* ───────────── 지오메트리 ───────────── */
-function grassGeo(n,thin){
-  const pos=[],r=rng(7);
-  for(let i=0;i<n;i++){
-    const a=i/n*Math.PI*2+r()*.5, lean=.15+r()*(thin?.28:.42), h=.65+r()*.35, w=thin?.018:.035, r0=.04+r()*.06;
-    const bx=Math.cos(a)*r0,bz=Math.sin(a)*r0, tx=Math.cos(a)*(r0+lean),tz=Math.sin(a)*(r0+lean);
-    const px=-Math.sin(a)*w,pz=Math.cos(a)*w;
-    pos.push(bx-px,0,bz-pz, bx+px,0,bz+pz, tx,h,tz);
-    const mx=(bx+tx)/2+Math.cos(a)*.04,mz=(bz+tz)/2+Math.sin(a)*.04;
-    pos.push(bx+px,0,bz+pz, mx+px*.6,h*.55,mz+pz*.6, tx,h,tz);
-  }
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.computeVertexNormals(); return g;
+/* ───────────── 바람 + 부분 색 셰이더 ─────────────
+   모든 식물 재질이 같은 바람 함수를 쓰므로 줄기 끝과 꽃이 함께 흔들린다 */
+const U={uTime:{value:0},uWind:{value:1}};
+const PROJ=`
+vec4 mvPosition = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  mvPosition = instanceMatrix * mvPosition;
+#endif
+vec4 wpos = modelMatrix * mvPosition;
+float hh = max( wpos.y, 0.0 );
+float ph = wpos.x*0.55 + wpos.z*0.37;
+float gust = 0.55 + 0.45*sin( uTime*0.33 + wpos.x*0.07 - wpos.z*0.05 );
+float amp = 0.045 * gust * pow( hh, 1.4 ) * uWind;
+wpos.x += sin( uTime*1.9 + ph ) * amp + amp*0.7;
+wpos.z += cos( uTime*1.4 + ph*1.3 ) * amp * 0.5;
+mvPosition = viewMatrix * wpos;
+gl_Position = projectionMatrix * mvPosition;`;
+function patch(m){
+  m.userData.uCenter??={value:new THREE.Color(1,1,1)};
+  m.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,U); sh.uniforms.uCenter=m.userData.uCenter;
+    sh.vertexShader='uniform float uTime;\nuniform float uWind;\nattribute float aShade;\nattribute float aPart;\nvarying float vShade;\nvarying float vPart;\n'+
+      sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvShade=aShade; vPart=aPart;').replace('#include <project_vertex>',PROJ);
+    sh.fragmentShader='uniform vec3 uCenter;\nvarying float vShade;\nvarying float vPart;\n'+
+      sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, uCenter, vPart ) * vShade;');
+  };
+  return m;
 }
-function clumpGeo(){const g=new THREE.IcosahedronGeometry(.5,1);g.scale(1,1,1);g.translate(0,.5,0);
-  const p=g.attributes.position,r=rng(3);for(let i=0;i<p.count;i++){const y=p.getY(i);p.setXYZ(i,p.getX(i)*(.85+r()*.3),Math.max(0,y),p.getZ(i)*(.85+r()*.3))}g.computeVertexNormals();return g}
+const depthMat=patch(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide}));
+
+/* ───────────── 지오메트리 ───────────── */
+const M4=()=>new THREE.Matrix4();
+function attrs(g,shade=1,part=0){
+  g=g.index?g.toNonIndexed():g; if(!g.attributes.normal)g.computeVertexNormals();
+  const n=g.attributes.position.count,a=new Float32Array(n),b=new Float32Array(n),P=g.attributes.position;
+  for(let i=0;i<n;i++){a[i]=typeof shade==='function'?shade(P.getX(i),P.getY(i),P.getZ(i)):shade;b[i]=part}
+  g.setAttribute('aShade',new THREE.BufferAttribute(a,1)); g.setAttribute('aPart',new THREE.BufferAttribute(b,1)); return g;
+}
+function merge(list){
+  const out=new THREE.BufferGeometry();
+  for(const [k,sz] of [['position',3],['normal',3],['aShade',1],['aPart',1]]){
+    const arr=new Float32Array(list.reduce((s,g)=>s+g.attributes[k].array.length,0));let o=0;
+    for(const g of list){arr.set(g.attributes[k].array,o);o+=g.attributes[k].array.length}
+    out.setAttribute(k,new THREE.BufferAttribute(arr,sz));
+  }
+  return out;
+}
+// 잎·꽃잎: +x 방향으로 뻗는 휘어진 띠
+function blade(len,w,bend,segs=4,s0=.68,s1=1.12){
+  const P=[],S=[];
+  const pt=(t,sd)=>{const prof=w*.5*(Math.sin(Math.PI*Math.min(1,Math.pow(t,.7)))*.92+(1-t)*.08);return[t*len,-bend*t*t*len,sd*prof]};
+  for(let i=0;i<segs;i++){const t0=i/segs,t1=(i+1)/segs,a=pt(t0,-1),b=pt(t0,1),c=pt(t1,-1),d=pt(t1,1);
+    P.push(...a,...b,...c,...b,...d,...c);const sa=lerp(s0,s1,t0),sb=lerp(s0,s1,t1);S.push(sa,sa,sb,sa,sb,sb)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();
+  g.setAttribute('aShade',new THREE.Float32BufferAttribute(S,1));g.setAttribute('aPart',new THREE.Float32BufferAttribute(new Array(S.length).fill(0),1));return g;
+}
+const orient=(g,elev,az,y=0)=>g.applyMatrix4(M4().makeTranslation(0,y,0).multiply(M4().makeRotationY(az)).multiply(M4().makeRotationZ(elev)));
+function normalize(g,rad,height){g.computeBoundingBox();const b=g.boundingBox;const r=Math.max(-b.min.x,b.max.x,-b.min.z,b.max.z);g.scale(rad/r,height/b.max.y,rad/r);return g}
+function grassGeo(n,thin,seed){const r=rng(seed),L=[];
+  for(let i=0;i<n;i++){const g=blade(.8+r()*.35,thin?.022:.045,.18+r()*.4,5,.55,1.2);orient(g,1.05+r()*.42,i/n*Math.PI*2+r()*.6);g.translate((r()-.5)*.06,0,(r()-.5)*.06);L.push(g)}
+  return normalize(merge(L),.5,1)}
+function clumpGeo(seed){const r=rng(seed),L=[];
+  for(let i=0;i<20;i++){const g=blade(.42+r()*.2,.13+r()*.06,.3+r()*.4,4,.5,1.08);orient(g,.3+r()*.7,i*2.4+r()*.3,r()*.05);L.push(g)}
+  for(let i=0;i<26;i++){const t=r(),g=blade(.2+r()*.12,.08+r()*.04,.25+r()*.3,3,.62,1.15);g.translate(.01,0,0);orient(g,.5+r()*.6,i*2.4+r()*.5,.12+t*.75);
+    g.translate((r()-.5)*.08,0,(r()-.5)*.08);L.push(g)}
+  return normalize(merge(L),.5,1)}
+function fib(i,n){const y=1-2*(i+.5)/n,rr=Math.sqrt(1-y*y),a=i*2.39996;return new THREE.Vector3(Math.cos(a)*rr,y,Math.sin(a)*rr)}
+const floret=(s)=>new THREE.OctahedronGeometry(s,0);
+function headGeo(sp,seed){
+  const r=rng(seed),L=[],add=(g,sh,pt=0)=>L.push(attrs(g,sh,pt));
+  if(sp.head==='daisy'){
+    const n=sp.petals,dr=sp.droop||0;
+    for(let i=0;i<n;i++){const g=blade(.06+r()*.012,.022,dr*.35,3,.82,1.08);orient(g,-dr*.9+(r()-.5)*.18,i/n*Math.PI*2+(r()-.5)*.12);L.push(g)}
+    for(let i=0;i<Math.round(n*.6);i++){const g=blade(.05,.02,dr*.3,2,.7,1);orient(g,-dr*.8+.08,(i+.5)/(n*.6)*Math.PI*2,-.003);L.push(g)}
+    const c=new THREE.SphereGeometry(.02,10,6,0,Math.PI*2,0,Math.PI/2);c.scale(1,sp.cone,1);
+    add(c,(x,y)=>.75+y*12,1);
+  }else if(sp.head==='spike'){
+    const N=sp.airy?14:20;
+    for(let i=0;i<N;i++){const t=i/(N-1),g=floret((sp.airy?.009:.013)*(1-t*.55)),a=i*2.39996,rd=(sp.airy?.024:.016)*(1-t*.6);
+      g.translate(Math.cos(a)*rd,t*.27,Math.sin(a)*rd);add(g,.78+r()*.32+t*.12)}
+    const tip=floret(.006);tip.translate(0,.285,0);add(tip,1.1);
+  }else if(sp.head==='globe'){
+    if(sp.big){const core=new THREE.IcosahedronGeometry(.04,1);add(core,.6);
+      for(let i=0;i<70;i++){const v=fib(i,70).multiplyScalar(.052),g=floret(.008);g.translate(v.x,v.y,v.z);add(g,.85+r()*.35)}}
+    else{const core=new THREE.IcosahedronGeometry(.028,1);add(core,.82);
+      for(let i=0;i<40;i++){const v=fib(i,40),g=new THREE.ConeGeometry(.0045,.018,3);g.translate(0,.009,0);
+        g.applyMatrix4(M4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v)));g.translate(v.x*.026,v.y*.026,v.z*.026);add(g,.9+r()*.3)}}
+  }else if(sp.head==='umbel'){
+    const N=38;for(let i=0;i<N;i++){const rd=Math.sqrt((i+.5)/N)*.078,a=i*2.39996,g=floret(.0095);
+      g.translate(Math.cos(a)*rd,.02*(1-(rd/.078)**2)+r()*.005,Math.sin(a)*rd);add(g,.8+r()*.35)}
+    for(let i=0;i<6;i++){const g=new THREE.CylinderGeometry(.002,.002,.03,3);g.translate(0,-.012,0);
+      g.applyMatrix4(M4().makeRotationZ((r()-.5)*.8));add(g,.6)}
+  }else if(sp.head==='plume'){
+    if(sp.brush){for(let i=0;i<30;i++){const t=i/29,g=floret(.011*(1-Math.abs(t-.45)*.9)),a=i*2.39996;
+      g.translate(Math.cos(a)*.016+t*.03,t*.15,Math.sin(a)*.016);add(g,.8+r()*.3+t*.1)}}
+    else{for(let i=0;i<9;i++){const g=new THREE.ConeGeometry(.006,.26+r()*.08,3);g.translate(0,.14,0);
+      g.applyMatrix4(M4().makeRotationY(i/9*Math.PI*2).multiply(M4().makeRotationX(.12+r()*.35)));add(g,(x,y)=>.75+y*1.4)}}
+  }
+  const g=merge(L);g.scale(sp.hsz||1,sp.hsz||1,sp.hsz||1);return g;
+}
 const GEO={
-  grass:grassGeo(22,false), grassThin:grassGeo(34,true), clump:clumpGeo(),
-  stem:(()=>{const g=new THREE.CylinderGeometry(.006,.01,1,4,1,true);g.translate(0,.5,0);return g})(),
-  plume:(()=>{const g=new THREE.ConeGeometry(.045,.32,5);g.translate(0,-.12,0);return g})(),
-  daisy:(()=>{const g=new THREE.CylinderGeometry(.06,.045,.02,9);return g})(),
-  spike:(()=>{const g=new THREE.ConeGeometry(.032,.26,6);g.translate(0,.1,0);return g})(),
-  globe:new THREE.IcosahedronGeometry(.045,1),
-  umbel:(()=>{const g=new THREE.CylinderGeometry(.08,.03,.04,9);return g})(),
+  grass:grassGeo(20,false,11), grassThin:grassGeo(32,true,12), clump:clumpGeo(5),
+  stem:(()=>{const g=new THREE.CylinderGeometry(.0035,.006,1,4,1,true);g.translate(0,.5,0);return attrs(g,(x,y)=>.7+y*.4)})(),
+  stemLeafy:(()=>{const c=new THREE.CylinderGeometry(.0035,.006,1,4,1,true);c.translate(0,.5,0);const L=[attrs(c,(x,y)=>.7+y*.4)];
+    [[.2,.11,0],[.36,.095,1.57],[.52,.08,.4],[.66,.06,1.9]].forEach(([y,len,az])=>{for(const side of [0,Math.PI]){
+      const g=blade(len,.03,.35,3,.62,1.05);orient(g,.55,az+side,y);L.push(g)}});
+    return merge(L)})(),
 };
-const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.9,flatShading:true,...o});
+const headCache={};
+const mat=(c,o={})=>patch(new THREE.MeshStandardMaterial({color:c,roughness:.85,flatShading:true,side:THREE.DoubleSide,...o}));
 
 /* ───────────── 상태 ───────────── */
-const state={tool:'draw',view:'3d',comp:COMPS[0].id,month:5.5,beds:[],history:[],playing:false,nextId:1};
+const state={paint:true,tool:'draw',view:'3d',comp:COMPS[0].id,month:5.5,beds:[],history:[],playing:false,nextId:1};
 const bedGroup=new THREE.Group(); scene.add(bedGroup);
 const plantGroup=new THREE.Group(); scene.add(plantGroup);
 let meshes={}; // speciesKey → {fol,stem,head,plants,heads}
@@ -323,12 +410,14 @@ function season(sp,m){ // m: 1.0 ~ 12.99
     if(m<3.6 && !(sp.head==='globe'&&sp.big)) seed=1-ss((m-3.1)/.5); // 겨울 실루엣 → 3월 정리
     if(sp.big && m>e+1.8) seed=0;
   }
-  const headC=C(sp.fl).lerp(sp.type==='grass'?STRAW:SEED,seed>0?clamp(seed/(bloom+seed+1e-6)):0);
+  const seedF=seed>0?clamp(seed/(bloom+seed+1e-6)):0;
+  const headC=C(sp.fl).lerp(sp.type==='grass'?STRAW:SEED,seedF);
+  const centerC=C(sp.cc||sp.fl).lerp(SEED,seedF*.8);
   const headS=bloom+seed*(sp.type==='grass'?.95:.8);
   // 꽃대 높이: 봄 생장에 맞춰 자람
   let stemGrow = sp.type==='grass' ? grow : (m<3.6 ? (seed>0?.95:0) : lerp(.15,1,ss((m-4)/(Math.max(s-4,1)))) );
   if(sp.type!=='grass' && m>10.5 && seed>0) stemGrow=lerp(1,.9,ss((m-10.5)/2));
-  return {grow,fol,headC,headS,stemGrow};
+  return {grow,fol,headC,headS,stemGrow,centerC};
 }
 
 /* ───────────── 메쉬 생성/갱신 ───────────── */
@@ -341,15 +430,16 @@ function rebuild(){
     const sp=SP[k],list=by[k];
     const nHeads=list.reduce((s,p)=>s+p.heads.length,0);
     const fg=sp.type==='grass'?(sp.thin?GEO.grassThin:GEO.grass):GEO.clump;
-    const fol=new THREE.InstancedMesh(fg,mat(sp.leaf,{side:sp.type==='grass'?THREE.DoubleSide:THREE.FrontSide}),list.length);
+    const fol=new THREE.InstancedMesh(fg,mat(sp.leaf),list.length);
     fol.castShadow=fol.receiveShadow=true;
     plantGroup.add(fol);
     let stem=null,head=null;
     if(nHeads){
-      stem=new THREE.InstancedMesh(GEO.stem,mat(sp.leaf),nHeads); stem.castShadow=true;
-      head=new THREE.InstancedMesh(GEO[sp.head],mat(sp.fl,{roughness:.8}),nHeads); head.castShadow=true;
+      stem=new THREE.InstancedMesh(sp.type==='grass'?GEO.stem:GEO.stemLeafy,mat(sp.leaf),nHeads); stem.castShadow=true;
+      head=new THREE.InstancedMesh(headCache[k]??=headGeo(sp,k.length*131+7),mat(sp.fl,{roughness:.7}),nHeads); head.castShadow=true;
       plantGroup.add(stem,head);
     }
+    for(const mm of [fol,stem,head])if(mm){mm.customDepthMaterial=depthMat;mm.frustumCulled=false}
     meshes[k]={fol,stem,head,list};
   }
   updateSeason();
@@ -360,12 +450,12 @@ function updateSeason(){
   for(const k in meshes){
     const sp=SP[k],o=meshes[k],se=season(sp,m);
     o.fol.material.color.copy(se.fol);
-    if(o.stem){o.stem.material.color.copy(se.fol).multiplyScalar(.85);o.head.material.color.copy(se.headC)}
+    if(o.stem){o.stem.material.color.copy(se.fol).multiplyScalar(.85);o.head.material.color.copy(se.headC);o.head.material.userData.uCenter.value.copy(se.centerC)}
     let hi=0;
     o.list.forEach((p,i)=>{
       const g=se.grow;
       if(sp.type==='grass'){O.position.set(p.x,0,p.z);O.rotation.set(p.lx,p.rot,p.lz);const H=sp.h*.72*p.hs*Math.max(g,.001);O.scale.set(sp.w*1.3*p.s*(.5+.5*g),H,sp.w*1.3*p.s*(.5+.5*g));}
-      else{O.position.set(p.x,0,p.z);O.rotation.set(0,p.rot,0);const fh=(sp.ever?.7:.42)*sp.h*p.hs*Math.max(g,.001);const fw=sp.w*p.s*(.35+.65*g)*(sp.tall?.75:1);O.scale.set(fw,fh,fw);}
+      else{O.position.set(p.x,0,p.z);O.rotation.set(0,p.rot,0);const fh=(sp.ever?.75:sp.tall?.62:.55)*sp.h*p.hs*Math.max(g,.001);const fw=sp.w*1.25*p.s*(.35+.65*g)*(sp.tall?.8:1);O.scale.set(fw,fh,fw);}
       O.updateMatrix(); o.fol.setMatrixAt(i,O.matrix);
       if(o.stem){
         for(const hd of p.heads){
@@ -374,13 +464,13 @@ function updateSeason(){
           const tx=Math.cos(hd.ta)*hd.tilt*H*.35, tz=Math.sin(hd.ta)*hd.tilt*H*.35;
           // 꽃대
           const dir=new THREE.Vector3(tx,H,tz); const len=dir.length();
-          O.position.set(bx,0,bz); O.quaternion.setFromUnitVectors(up,dir.normalize()); O.scale.set(1,vis||sp.type==='grass'?len:0.0001,1);
-          if(!vis && sp.type!=='grass') O.scale.set(0,0,0);
+          O.position.set(bx,0,bz); O.quaternion.setFromUnitVectors(up,dir.normalize()); O.scale.set(1,len,1);
+          if(!vis) O.scale.set(0,0,0);
           O.updateMatrix(); o.stem.setMatrixAt(hi,O.matrix);
           // 꽃
-          const hs=vis?se.headS*(sp.big?2.6:sp.small?.75:1)*(.85+hd.h*.2):0;
+          const hs=vis?se.headS*(.85+hd.h*.2):0;
           O.position.set(bx+tx,H,bz+tz); O.rotation.set(hd.tilt*.6,hd.ta,0); O.scale.setScalar(Math.max(hs,0.0001));
-          if(sp.head==='plume'){O.scale.set(hs,hs*(sp.h>1.2?1.6:1),hs)}
+          if(sp.head==='plume'&&!sp.brush&&sp.h>1.2)O.scale.set(hs,hs*1.5,hs);
           O.updateMatrix(); o.head.setMatrixAt(hi,O.matrix);
           hi++;
         }
@@ -487,7 +577,7 @@ function undo(){const h=state.history.pop();if(!h)return;
   else if(h.type==='clear'){h.beds.forEach(b=>{state.beds.push(b);bedGroup.add(b.vis)});rebuild();refreshUI()}}
 $('#undo').onclick=undo;
 $('#clear').onclick=()=>{if(!state.beds.length)return;const beds=[...state.beds];beds.forEach(b=>bedGroup.remove(b.vis));state.beds=[];state.history.push({type:'clear',beds});rebuild();refreshUI();toast('모두 지웠어요 · 되돌리기 가능')};
-$('#snap').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download=`garden-${monthLabel(state.month).replace(/\s/g,'')}.png`;a.href=renderer.domElement.toDataURL('image/png');a.click();toast('이미지를 저장했어요')};
+$('#snap').onclick=()=>{renderFrame();const a=document.createElement('a');a.download=`garden-${monthLabel(state.month).replace(/\s/g,'')}.png`;a.href=renderer.domElement.toDataURL('image/png');a.click();toast('이미지를 저장했어요')};
 function refreshUI(){
   $$('.card').forEach(b=>b.classList.toggle('on',b.dataset.comp===state.comp));
   renderPlants();
@@ -502,10 +592,11 @@ addEventListener('keydown',e=>{
   if(k==='h')document.body.classList.toggle('hide-ui');
   else if(k==='d')setTool('draw'); else if(k==='v')setTool('move'); else if(k==='e')setTool('erase');
   else if(k==='r')reroll(); else if(k===' '){e.preventDefault();togglePlay()}
+  else if(k==='o')setPaint(!state.paint);
   else if(k==='p')setView(state.view==='plan'?'3d':'plan');
   else if(k==='arrowright')setMonth(state.month+.25); else if(k==='arrowleft')setMonth(state.month-.25);
 });
-addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);persp.aspect=innerWidth/innerHeight;persp.updateProjectionMatrix();sizeOrtho()});
+addEventListener('resize',()=>{sizeRender();persp.aspect=innerWidth/innerHeight;persp.updateProjectionMatrix();sizeOrtho()});
 
 /* ───────────── 시작: 예시 화단 하나 ───────────── */
 function demo(){
@@ -520,14 +611,72 @@ if(!params.has('empty')) demo();
 setMonth(params.has('m')?(+params.get('m')-1):7.5); refreshUI(); setTool('draw');
 if(params.get('view')==='plan')setView('plan');
 
+/* ───────────── 유화 후처리 (쿠와하라 필터 + 캔버스 결) ───────────── */
+const rt=new THREE.WebGLRenderTarget(1,1,{samples:4,type:THREE.HalfFloatType});
+const fsScene=new THREE.Scene(),fsCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const paintMat=new THREE.ShaderMaterial({
+  defines:{R:4},
+  uniforms:{tDiffuse:{value:rt.texture},res:{value:new THREE.Vector2(1,1)}},
+  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`
+uniform sampler2D tDiffuse; uniform vec2 res; varying vec2 vUv;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+void main(){
+  vec2 px=1./res;
+  // 붓의 흔들림: 저주파 노이즈로 샘플 위치를 비튼다
+  vec2 q=vUv*res;
+  vec2 warp=(vec2(vn(q/11.),vn(q/11.+17.3))-.5)*px*2.2;
+  vec2 uv=vUv+warp;
+  vec3 m0=vec3(0),m1=vec3(0),m2=vec3(0),m3=vec3(0),s0=vec3(0),s1=vec3(0),s2=vec3(0),s3=vec3(0),c;
+  for(int j=0;j<=R;j++)for(int i=0;i<=R;i++){
+    vec2 o=vec2(float(i),float(j))*px;
+    c=texture2D(tDiffuse,uv+vec2(-o.x,-o.y)).rgb;m0+=c;s0+=c*c;
+    c=texture2D(tDiffuse,uv+vec2( o.x,-o.y)).rgb;m1+=c;s1+=c*c;
+    c=texture2D(tDiffuse,uv+vec2( o.x, o.y)).rgb;m2+=c;s2+=c*c;
+    c=texture2D(tDiffuse,uv+vec2(-o.x, o.y)).rgb;m3+=c;s3+=c*c;
+  }
+  float n=float((R+1)*(R+1)); vec3 col=m0/n; float best=1e9; vec3 mm,v; float sg;
+  mm=m0/n;v=abs(s0/n-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
+  mm=m1/n;v=abs(s1/n-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
+  mm=m2/n;v=abs(s2/n-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
+  mm=m3/n;v=abs(s3/n-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
+  // 물감 색감: 채도·따뜻함 살짝
+  float l=dot(col,vec3(.2126,.7152,.0722));
+  col=mix(vec3(l),col,1.18)*vec3(1.02,1.,.96);
+  // 캔버스 직물 + 물감 두께감
+  float weave=sin(gl_FragCoord.x*1.25)*sin(gl_FragCoord.y*1.25);
+  float impasto=vn(q/3.2+vn(q/40.)*6.)-.5;
+  col*=1.+weave*.018+impasto*.07;
+  col*=mix(1.,.84,smoothstep(.35,.95,length(vUv-.5)*1.35));
+  gl_FragColor=vec4(max(col,0.),1.);
+  #include <colorspace_fragment>
+}`});
+fsScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),paintMat));
+function sizeRender(){
+  const pr=state.paint?Math.min(devicePixelRatio,1.5):Math.min(devicePixelRatio,2);
+  renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);
+  const w=Math.round(innerWidth*pr),h=Math.round(innerHeight*pr);rt.setSize(w,h);paintMat.uniforms.res.value.set(w,h);
+  const R=innerWidth<700?2:3; if(paintMat.defines.R!==R){paintMat.defines.R=R;paintMat.needsUpdate=true}
+}
+function renderFrame(){
+  if(state.paint){renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(fsScene,fsCam)}
+  else renderer.render(scene,camera);
+}
+function setPaint(on){state.paint=on;$$('[data-fx]').forEach(b=>b.classList.toggle('on',(b.dataset.fx==='paint')===on));sizeRender()}
+$$('[data-fx]').forEach(b=>b.onclick=()=>setPaint(b.dataset.fx==='paint'));
+
+setPaint(!params.has('plain'));
 let lastT=performance.now();
 renderer.setAnimationLoop(t=>{
   const dt=Math.min(.05,(t-lastT)/1000); lastT=t;
   if(state.playing) setMonth(state.month+dt*.9);
   if(state.view==='3d')controls.update(); else controlsO.update();
-  renderer.render(scene,camera);
+  U.uTime.value=t/1000;
+  renderFrame();
 });
-window.__garden={state,setMonth,setView};
+window.__garden={state,setMonth,setView,persp,controls};
 </script>
 </body>
 </html>
