@@ -8,8 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ece7dc'/%3E%3Cpath d='M9 25c2-6 2-11 1-16M16 25c0-7 1-12 3-16M23 25c-1-5-3-9-6-12' fill='none' stroke='%23556b3f' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='19' cy='8' r='2.4' fill='%23b86a8c'/%3E%3C/svg%3E">
 <style>
   :root{
-    --bg:#ece8df; --ink:#23241f; --muted:#7b7a72; --line:#d8d3c7;
-    --panel:rgba(255,255,253,.92); --accent:#3f5a34; --shadow:0 6px 24px rgba(40,38,30,.10),0 1px 3px rgba(40,38,30,.08);
+    --bg:#121418; --ink:#ecebe6; --muted:#8c8f97; --line:#363a43;
+    --panel:rgba(26,28,34,.86); --accent:#3f5a34; --shadow:0 8px 28px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
@@ -21,13 +21,13 @@
   body.hide-ui .ui{opacity:0;pointer-events:none}
   .pill{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:12px;box-shadow:var(--shadow);display:flex;gap:2px;padding:4px}
   button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
-  .ib{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:#4a4a44}
-  .ib:hover{background:rgba(0,0,0,.05)}
-  .ib.on{background:var(--ink);color:#fff}
+  .ib{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:#c9cad0}
+  .ib:hover{background:rgba(255,255,255,.07)}
+  .ib.on{background:var(--ink);color:var(--bg)}
   .ib:disabled{opacity:.3;cursor:default}
   .ib svg{width:18px;height:18px}
-  .seg button{height:32px;padding:0 13px;border-radius:8px;font-size:13px;color:#55554e}
-  .seg button.on{background:var(--ink);color:#fff}
+  .seg button{height:32px;padding:0 13px;border-radius:8px;font-size:13px;color:#a9abb2}
+  .seg button.on{background:var(--ink);color:var(--bg)}
   #tools{position:fixed;left:14px;top:14px;flex-direction:column}
   #top{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
   #right{position:fixed;right:14px;top:14px;display:flex;gap:8px}
@@ -39,43 +39,43 @@
   #panel{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(1060px,calc(100% - 28px));
     background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px 12px}
   #bar{display:flex;align-items:center;gap:12px}
-  #tabs{display:flex;background:#efece4;border-radius:9px;padding:3px}
-  #tabs button{height:28px;padding:0 12px;border-radius:7px;font-size:12.5px;color:#66655d}
-  #tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  #tabs{display:flex;background:#22252c;border-radius:9px;padding:3px}
+  #tabs button{height:28px;padding:0 12px;border-radius:7px;font-size:12.5px;color:#9a9ca4}
+  #tabs button.on{background:#3a3e48;color:var(--ink)}
   #play{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}
   #play svg{width:12px;height:12px}
   #time{flex:1;min-width:120px;position:relative;height:34px}
-  #months{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;font-size:10px;color:#9a988f;padding:0 2px}
+  #months{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;font-size:10px;color:#6f727a;padding:0 2px}
   #months span{width:0;display:flex;justify-content:center}
   #months span.cur{color:var(--ink);font-weight:700}
   input[type=range]{position:absolute;left:0;right:0;bottom:2px;width:100%;margin:0;-webkit-appearance:none;appearance:none;background:transparent;height:20px}
   input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(90deg,#cdd7c0,#9fbf7e 30%,#e0b6c6 55%,#d7b57a 78%,#cfc8b8);border-radius:3px}
   input[type=range]::-moz-range-track{height:3px;background:linear-gradient(90deg,#cdd7c0,#9fbf7e 30%,#e0b6c6 55%,#d7b57a 78%,#cfc8b8);border-radius:3px}
-  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ink);margin-top:-6.5px;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
-  input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--ink);border:3px solid #fff}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ink);margin-top:-6.5px;border:3px solid #22252c;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--ink);border:3px solid #22252c}
   #mlabel{font-size:13px;font-weight:600;min-width:62px}
-  #reroll{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#55554e;height:30px;padding:0 10px;border-radius:8px}
-  #reroll:hover{background:rgba(0,0,0,.05)}
+  #reroll{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#b5b7be;height:30px;padding:0 10px;border-radius:8px}
+  #reroll:hover{background:rgba(255,255,255,.07)}
   #reroll svg{width:14px;height:14px}
   #content{margin-top:10px}
   #cards{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
   #cards::-webkit-scrollbar{display:none}
-  .card{flex:0 0 150px;text-align:left;border:1px solid transparent;border-radius:11px;padding:8px;background:#f6f4ee}
-  .card:hover{background:#f1eee6}
-  .card.on{border-color:var(--ink);background:#fff}
+  .card{flex:0 0 150px;text-align:left;border:1px solid transparent;border-radius:11px;padding:8px;background:#1f2228}
+  .card:hover{background:#272b32}
+  .card.on{border-color:var(--ink);background:#2b2f37}
   .chips{display:flex;height:12px;border-radius:3px;overflow:hidden;margin-bottom:8px}
   .chips i{flex:1}
   .card b{display:block;font-size:12.5px;font-weight:600;letter-spacing:-.02em;line-height:1.3;min-height:32px}
   .card small{font-size:11px;color:var(--muted)}
   #plants{display:none;max-height:190px;overflow-y:auto}
-  .prow{display:grid;grid-template-columns:14px 1fr 46px minmax(140px,1.4fr);align-items:center;gap:10px;padding:5px 2px;font-size:12.5px;border-bottom:1px solid #efece5}
+  .prow{display:grid;grid-template-columns:14px 1fr 46px minmax(140px,1.4fr);align-items:center;gap:10px;padding:5px 2px;font-size:12.5px;border-bottom:1px solid #2a2d34}
   .prow .dot{width:12px;height:12px;border-radius:50%}
   .prow em{font-style:normal;color:var(--muted);font-size:11px;margin-left:6px}
   .prow .h{color:var(--muted);font-size:11.5px;text-align:right}
   .bloom{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}
-  .bloom i{height:8px;border-radius:2px;background:#ebe8e0}
+  .bloom i{height:8px;border-radius:2px;background:#2b2e35}
   #stats{position:fixed;left:14px;bottom:auto;top:auto;font-size:11px;color:var(--muted)}
-  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;padding:8px 14px;border-radius:9px;opacity:0;transition:opacity .25s;pointer-events:none}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:12.5px;padding:8px 14px;border-radius:9px;opacity:0;transition:opacity .25s;pointer-events:none}
   #toast.show{opacity:1}
   #hint{position:fixed;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
   @media (max-width:640px){
@@ -111,7 +111,7 @@
 
 <div id="top" class="ui">
   <div class="pill seg"><button data-view="plan">평면</button><button data-view="3d" class="on">3D</button></div>
-  <div class="pill seg"><button data-fx="paint" class="on" title="유화 필터 (O)">유화</button><button data-fx="plain">기본</button></div>
+  <div class="pill seg"><button data-fx="plain" class="on">선명</button><button data-fx="paint" title="유화 필터 (O)">유화</button></div>
 </div>
 
 <div id="right" class="ui">
@@ -181,11 +181,23 @@ const SP = {
   verbena:  {ko:'버베나', la:'Verbena bonariensis', type:'clump', head:'umbel', hsz:.55, h:1.4, w:.45, bloom:[7,10], fl:'#8a56b0', leaf:'#5b7744', stems:[2,3], tilt:.15, branch:.7, depth:2, bAng:.55, ll:.05, lw:.012, basal:4},
   cheungkkot:{ko:'층꽃나무', la:'Caryopteris incana', type:'clump', head:'umbel', hsz:.6, h:.7, w:.55, bloom:[8,9], fl:'#6f7fc4', leaf:'#7d9070', stems:[6,10], tilt:.45, branch:.3, bAng:.45, ll:.05, lw:.02},
   stachys:  {ko:'램스이어', la:'Stachys byzantina', type:'clump', head:'spike', hsz:.7, h:.35, w:.5, bloom:[6,6], fl:'#b9a2c4', leaf:'#bfc4b4', ever:true, stems:[2,4], tilt:.2, branch:0, ll:.05, lw:.03, basal:14, bl:.16, bw:.07},
+  wonchuri: {ko:'원추리', la:'Hemerocallis', type:'grass', head:'star', hsz:1.45, cc:'#e0b43c', h:1.05, w:.75, bloom:[6,8], fl:'#f4e27c', leaf:'#6f9a45', fall:'#b79a5c', blades:26, bl:.85, bw:.038, stems:[4,8], tilt:.3, arch:.06, branch:.5, depth:1, bAng:.35, wob:.08},
+  ijilpul:  {ko:'이질풀', la:'Geranium thunbergii', type:'clump', leaf2:'round', mound:24, mh:.3, lr:.085, lobes:5, head:'daisy', petals:5, pl:.026, pw:.03, droop:-.15, cc:'#f3d6e6', cone:.4, h:.45, w:.65, bloom:[6,9], fl:'#d0579a', leaf:'#5f8a4e', stems:[8,14], tilt:1.0, arch:.25, branch:.6, depth:2, bAng:.6, ll:.03, lw:.02, wob:.2},
+  geranium: {ko:'제라늄 로잔', la:"Geranium 'Rozanne'", type:'clump', leaf2:'round', mound:26, mh:.32, lr:.08, lobes:5, head:'daisy', petals:5, pl:.03, pw:.034, droop:-.1, cc:'#f4f0ff', cone:.4, h:.5, w:.75, bloom:[6,10], fl:'#6d6fd0', leaf:'#5c8250', stems:[8,14], tilt:1.05, arch:.25, branch:.6, depth:2, bAng:.6, ll:.03, lw:.02, wob:.2},
+  alchemilla:{ko:'알케밀라', la:'Alchemilla mollis', type:'clump', leaf2:'round', mound:18, mh:.28, lr:.11, lobes:7, head:'mist', mistN:9, h:.45, w:.7, bloom:[6,7], fl:'#d8e27a', leaf:'#8fa58a', stems:[6,10], tilt:.85, arch:.2, branch:.85, depth:2, bAng:.6, ll:0, wob:.2},
+  heuchera: {ko:'휴케라', la:'Heuchera', type:'clump', leaf2:'round', mound:18, mh:.22, lr:.095, lobes:6, head:'mist', mistN:6, h:.55, w:.5, bloom:[6,7], fl:'#f2c9d6', leaf:'#7a8f9a', stems:[3,6], tilt:.25, branch:.4, bAng:.4, ll:0},
+  gypsophila:{ko:'안개초', la:'Gypsophila paniculata', type:'clump', head:'mist', mistN:7, h:.7, w:.75, bloom:[6,8], fl:'#f6f6ee', leaf:'#8ba082', stems:[4,7], tilt:.75, branch:.95, depth:2, bAng:.65, ll:.035, lw:.006, basal:4, bl:.12, bw:.015, wob:.22},
+  bibichu:  {ko:'비비추', la:'Hosta', type:'clump', head:'spike', hsz:.9, h:.65, w:.7, bloom:[7,8], fl:'#ab9cd6', leaf:'#6c8f5b', stems:[2,5], tilt:.15, branch:0, ll:0, basal:12, bl:.3, bw:.17},
+  noruojum: {ko:'노루오줌', la:'Astilbe', type:'clump', head:'spike', airy:true, hsz:1.15, h:.75, w:.55, bloom:[6,8], fl:'#e59ab6', leaf:'#4f7a46', stems:[3,6], tilt:.22, branch:.55, bAng:.45, ll:.08, lw:.04, basal:10, bl:.2, bw:.07},
+  nepeta:   {ko:'개박하', la:'Nepeta', type:'clump', head:'spike', hsz:.6, h:.5, w:.8, bloom:[5,9], fl:'#8f93dc', leaf:'#87a07e', stems:[12,20], tilt:1.0, arch:.3, branch:.3, ll:.04, lw:.025, wob:.18},
   sanguisorba:{ko:'오이풀', la:'Sanguisorba', type:'clump', head:'spike', hsz:.5, h:1.2, w:.5, bloom:[8,9], fl:'#7d2c3c', leaf:'#5a7646', stems:[2,4], tilt:.2, branch:.6, depth:2, bAng:.55, ll:.06, lw:.03, basal:6, bl:.25, bw:.06},
 };
 
 /* ───────────── 구성(믹스) ───────────── */
 const COMPS = [
+  {id:'starry', ko:'별빛 원추리 화단', mix:{wonchuri:4, ijilpul:2.5, geranium:2.5, alchemilla:2, gypsophila:2, kkori:1.5, salvia:1.2, achilleaP:1}},
+  {id:'shade', ko:'반그늘 숲 가장자리', mix:{bibichu:3, alchemilla:2.5, heuchera:2, noruojum:2.5, saechoo:2.5, geranium:1.5}},
+  {id:'cottage', ko:'구름 같은 코티지 가든', mix:{nepeta:3, geranium:2.5, gypsophila:2, alchemilla:2, allium:1.2, achilleaP:1.5, stipa:2}},
   {id:'meadow', ko:'억새 들판', mix:{eoksae:5, molinia:3, sukeuryeong:2, ssukbu:2, gujeolcho:1.5, sanguisorba:1, bulgaemi:1.2}},
   {id:'blue', ko:'푸른 여름 화단', mix:{salvia:3, agastache:2.5, eryngium:2, jeolgut:1.2, perovskia:2, stipa:3, achillea:1, kkori:2}},
   {id:'autumn', ko:'늦가을 들국화', mix:{gujeolcho:3, ssukbu:3, sangguk:2.5, eoksae:2, sukeuryeong:2, sedum:1.5, cheungkkot:1.5}},
@@ -219,10 +231,11 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
 app.appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-scene.background=C('#ece8df');
-scene.fog=new THREE.Fog(0xece8df,38,80);
+scene.background=C('#121418');
+scene.fog=new THREE.Fog(0x121418,30,75);
 
 const persp=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,300);
 persp.position.set(7.2,5.2,9.6);
@@ -240,18 +253,19 @@ const controlsO=new OrbitControls(ortho,renderer.domElement);
 controlsO.enableRotate=false; controlsO.enableDamping=true; controlsO.minZoom=.3; controlsO.maxZoom=6;
 controlsO.screenSpacePanning=true; controlsO.enabled=false;
 
-scene.add(new THREE.HemisphereLight(0xfffbf0,0xb8ad95,1.25));
-const sun=new THREE.DirectionalLight(0xfff4e2,2.1);
+scene.add(new THREE.HemisphereLight(0xcfdcf0,0x1d1a16,1.0));
+const rim=new THREE.DirectionalLight(0xa9c4ff,.9);rim.position.set(9,6,-12);scene.add(rim);
+const sun=new THREE.DirectionalLight(0xfff1dc,3.0);
 sun.position.set(-10,18,8); sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-.0006; sun.shadow.normalBias=.02;
 Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:60});
 scene.add(sun);
 
 // 바닥 + 격자
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:0xefebe2,roughness:1}));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:0x17191e,roughness:1}));
 ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
-const grid=new THREE.GridHelper(80,80,0xd6d0c2,0xddd8cc); grid.position.y=.002; scene.add(grid);
-const grid5=new THREE.GridHelper(80,16,0xc9c2b1,0xc9c2b1); grid5.position.y=.003; scene.add(grid5);
+const grid=new THREE.GridHelper(80,80,0x262a31,0x23262c); grid.position.y=.002; scene.add(grid);
+const grid5=new THREE.GridHelper(80,16,0x30353e,0x30353e); grid5.position.y=.003; scene.add(grid5);
 
 /* ───────────── 바람 + 부분 색 셰이더 ─────────────
    모든 식물 재질이 같은 바람 함수를 쓰므로 줄기 끝과 꽃이 함께 흔들린다 */
@@ -316,11 +330,19 @@ const floret=(s)=>new THREE.OctahedronGeometry(s,0);
 function headGeo(sp,seed){
   const r=rng(seed),L=[],add=(g,sh,pt=0)=>L.push(attrs(g,sh,pt));
   if(sp.head==='daisy'){
-    const n=sp.petals,dr=sp.droop||0;
-    for(let i=0;i<n;i++){const g=blade(.06+r()*.012,.022,dr*.35,3,.82,1.08);orient(g,-dr*.9+(r()-.5)*.18,i/n*Math.PI*2+(r()-.5)*.12);L.push(g)}
-    for(let i=0;i<Math.round(n*.6);i++){const g=blade(.05,.02,dr*.3,2,.7,1);orient(g,-dr*.8+.08,(i+.5)/(n*.6)*Math.PI*2,-.003);L.push(g)}
+    const n=sp.petals,dr=sp.droop||0,pl=sp.pl||.06,pw=sp.pw||.022;
+    for(let i=0;i<n;i++){const g=blade(pl+r()*pl*.2,pw,dr*.35,3,.82,1.08);orient(g,-dr*.9+(r()-.5)*.18,i/n*Math.PI*2+(r()-.5)*.12);L.push(g)}
+    for(let i=0;i<(n>7?Math.round(n*.6):0);i++){const g=blade(.05,.02,dr*.3,2,.7,1);orient(g,-dr*.8+.08,(i+.5)/(n*.6)*Math.PI*2,-.003);L.push(g)}
     const c=new THREE.SphereGeometry(.02,10,6,0,Math.PI*2,0,Math.PI/2);c.scale(1,sp.cone,1);
     add(c,(x,y)=>.75+y*12,1);
+  }else if(sp.head==='star'){
+    // 원추리처럼 여섯 장의 뾰족한 꽃덮이가 별 모양으로 벌어짐
+    for(let i=0;i<6;i++){const inner=i%2,g=blade(inner?.075:.09,inner?.032:.026,-.12,5,.9,1.2);orient(g,(inner?.32:.2)+(r()-.5)*.12,i/6*Math.PI*2+(r()-.5)*.1);L.push(g)}
+    const c=new THREE.ConeGeometry(.012,.04,6,1,true);c.rotateX(Math.PI);c.translate(0,.012,0);add(c,.9,1);
+    for(let i=0;i<6;i++){const g=new THREE.CylinderGeometry(.0012,.0012,.05,3);g.translate(0,.025,0);g.applyMatrix4(M4().makeRotationY(i).multiply(M4().makeRotationZ(.25)));add(g,1.1,1)}
+  }else if(sp.head==='mist'){
+    // 안개꽃·알케밀라처럼 아주 작은 꽃이 흩뿌려진 송이
+    const N=sp.mistN||8;for(let i=0;i<N;i++){const v=fib(i,N).multiplyScalar(.016+r()*.01),g=floret(.0045+r()*.002);g.translate(v.x,Math.abs(v.y)*.6,v.z);add(g,.9+r()*.3)}
   }else if(sp.head==='spike'){
     const N=sp.airy?11:15;
     for(let i=0;i<N;i++){const t=i/(N-1),g=floret((sp.airy?.009:.013)*(1-t*.55)),a=i*2.39996,rd=(sp.airy?.024:.016)*(1-t*.6);
@@ -352,6 +374,15 @@ function tube(a,b,r0,r1,sh=.7){const d=b.clone().sub(a),L=d.length();if(L<1e-4)r
   const g=new THREE.CylinderGeometry(r1,r0,L,3,1,true);g.translate(0,L/2,0);
   g.applyMatrix4(M4().compose(a,new THREE.Quaternion().setFromUnitVectors(UPV,d.normalize()),new THREE.Vector3(1,1,1)));return attrs(g,sh)}
 function placeLeaf(g,pos,az,elev){return g.applyMatrix4(M4().makeTranslation(pos.x,pos.y,pos.z).multiply(M4().makeRotationY(az)).multiply(M4().makeRotationZ(elev)))}
+// 갈라진 둥근 잎 (제라늄·알케밀라류): 잎자루가 붙는 오목한 홈이 있는 원반
+function roundLeaf(R,lobes,cup,r){
+  const P=[],S=[],n=26,cx=R*.92,th0=Math.PI+.28,span=Math.PI*2-.56,jit=Array.from({length:n+1},()=>(r()-.5)*.06);
+  const pt=i=>{const th=th0+span*i/n,rr=R*(1+.17*Math.cos(lobes*(th-Math.PI))+jit[i]);const x=Math.cos(th)*rr,z=Math.sin(th)*rr;return[cx+x,-cup*(x*x+z*z)/R,z]};
+  let prev=pt(0);
+  for(let i=1;i<=n;i++){const cur=pt(i);P.push(cx,R*.04,0,...prev,...cur);S.push(1.12,.72,.72);prev=cur}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();
+  g.setAttribute('aShade',new THREE.Float32BufferAttribute(S,1));g.setAttribute('aPart',new THREE.Float32BufferAttribute(new Array(S.length).fill(0),1));return g;
+}
 function rvec(r){return new THREE.Vector3(r()-.5,r()-.5,r()-.5)}
 function buildPlant(sp,seed){
   const r=rng(seed),parts=[],tips=[],H=sp.h;
@@ -360,6 +391,14 @@ function buildPlant(sp,seed){
     // 분수처럼 사방으로 휘어지는 잎
     for(let i=0;i<sp.blades;i++){const len=sp.bl*(.5+r()*.65),g=blade(len,sp.bw*(.8+r()*.5),.35+r()*1.05,5,.5,1.15);
       placeLeaf(g,new THREE.Vector3((r()-.5)*.07,0,(r()-.5)*.07),r()*Math.PI*2,.75+r()*.75);push(g)}
+  }else if(sp.leaf2==='round'){
+    // 돔 모양으로 소복하게 쌓인 둥근 잎
+    const nb=sp.mound||22;
+    for(let i=0;i<nb;i++){const az=r()*Math.PI*2,d=sp.w*.46*Math.sqrt(r()),y=sp.mh*(.35+.65*r())*(1-.45*d/(sp.w*.46));
+      const tip=new THREE.Vector3(Math.cos(az)*d,y,-Math.sin(az)*d),mid=new THREE.Vector3(Math.cos(az)*d*.35,y*.75,-Math.sin(az)*d*.35);
+      push(tube(new THREE.Vector3(0,0,0),mid,.0035,.003,.75));push(tube(mid,tip,.003,.0025,.8));
+      const R=(sp.lr||.07)*(.75+r()*.5);const g=roundLeaf(R,sp.lobes||5,.12+r()*.12,r);
+      placeLeaf(g,tip,az+(r()-.5)*.5,-.15+r()*.35+d*.4);push(g)}
   }else{
     const nb=Math.round((sp.basal??7)*1.5),bl=(sp.bl??.2)*1.25,bw=(sp.bw??.05)*1.2;
     for(let i=0;i<nb;i++){const g=blade(bl*(.6+r()*.6),bw*(.8+r()*.4),.4+r()*.5,4,.5,1.05);placeLeaf(g,new THREE.Vector3(0,.01,0),i/nb*Math.PI*2+r()*.6,.2+r()*.6);push(g)}
@@ -406,14 +445,14 @@ function buildPlant(sp,seed){
     grow(base,dir,H*(.72+r()*.32)*(sp.type==='grass'?1.05:1),0,(sp.type==='grass'?.0035:.0055)*(.8+r()*.4));
   }
   // 꽃 방향: 데이지·산방꽃은 하늘 쪽, 수상꽃·이삭은 줄기 방향
-  const upW={daisy:.55,umbel:.7,globe:.3,spike:.1,plume:0,none:0}[sp.head];
+  const upW={daisy:.55,umbel:.7,globe:.3,spike:.1,plume:0,none:0,star:.35,mist:.5}[sp.head];
   for(const t of tips){const dd=t.d.clone().lerp(UPV,upW).normalize();t.q=new THREE.Quaternion().setFromUnitVectors(UPV,dd)}
   return {geo:merge(parts),tips};
 }
 const VARIANTS=5, bodyCache={};
 function variant(k,v){const c=(bodyCache[k]??=[]);return c[v]??=buildPlant(SP[k],(k.charCodeAt(0)*977+k.length*131+v*7919)|0)}
 
-const mat=(c,o={})=>patch(new THREE.MeshStandardMaterial({color:c,roughness:.85,flatShading:true,side:THREE.DoubleSide,...o}));
+const mat=(c,o={})=>patch(new THREE.MeshStandardMaterial({color:c,roughness:.72,flatShading:false,side:THREE.DoubleSide,...o}));
 
 /* ───────────── 상태 ───────────── */
 const state={paint:true,tool:'draw',view:'3d',comp:COMPS[0].id,month:5.5,beds:[],history:[],playing:false,nextId:1};
@@ -488,7 +527,7 @@ function rebuild(){
       const mesh=new THREE.InstancedMesh(variant(k,v).geo,fm,lv.length);bodies.push({mesh,list:lv});plantGroup.add(mesh)}
     const nHeads=list.reduce((s,p)=>s+variant(k,p.v).tips.length,0);
     let head=null;
-    if(sp.head!=='none'&&nHeads){head=new THREE.InstancedMesh(headCache[k]??=headGeo(sp,k.length*131+7),mat(sp.fl,{roughness:.65}),nHeads);plantGroup.add(head)}
+    if(sp.head!=='none'&&nHeads){head=new THREE.InstancedMesh(headCache[k]??=headGeo(sp,k.length*131+7),mat(sp.fl,{roughness:.55,emissive:sp.fl,emissiveIntensity:.32}),nHeads);plantGroup.add(head)}
     for(const mm of [...bodies.map(b=>b.mesh),head])if(mm){mm.castShadow=true;mm.receiveShadow=true;mm.customDepthMaterial=depthMat;mm.frustumCulled=false}
     meshes[k]={bodies,head,list,fm};
   }
@@ -501,7 +540,7 @@ function updateSeason(){
   for(const k in meshes){
     const sp=SP[k],o=meshes[k],se=season(sp,m),g=se.grow;
     o.fm.color.copy(se.fol);
-    if(o.head){o.head.material.color.copy(se.headC);o.head.material.userData.uCenter.value.copy(se.centerC)}
+    if(o.head){o.head.material.color.copy(se.headC);o.head.material.emissive.copy(se.headC);o.head.material.userData.uCenter.value.copy(se.centerC)}
     const sxz=.5+.5*g;
     for(const b of o.bodies){
       b.list.forEach((p,i)=>{O.position.set(p.x,0,p.z);O.rotation.set(0,p.rot,0);O.scale.set(p.s*sxz,p.s*Math.max(g,.001),p.s*sxz);O.updateMatrix();b.mesh.setMatrixAt(i,O.matrix)});
@@ -529,14 +568,14 @@ function updateSeason(){
 const ray=new THREE.Raycaster(), ndc=new THREE.Vector2(), plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function groundAt(e){const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);const v=new THREE.Vector3();return ray.ray.intersectPlane(plane,v)?v:null}
 let drawing=null, drawLine=null;
-const lineMat=new THREE.LineBasicMaterial({color:0x23241f});
+const lineMat=new THREE.LineBasicMaterial({color:0xecebe6});
 function bedVisual(bed){
   const g=new THREE.Group();
   const sh=new THREE.Shape(bed.pts.map(p=>new THREE.Vector2(p.x,-p.z)));
-  const soil=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:0xcfc5ad,roughness:1}));
+  const soil=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:0x2b231d,roughness:1}));
   soil.rotation.x=-Math.PI/2; soil.position.y=.006; soil.receiveShadow=true; g.add(soil);
   const lg=new THREE.BufferGeometry().setFromPoints(bed.pts.map(p=>new THREE.Vector3(p.x,.012,p.z)));
-  const line=new THREE.LineLoop(lg,new THREE.LineBasicMaterial({color:0x8b8068})); g.add(line);
+  const line=new THREE.LineLoop(lg,new THREE.LineBasicMaterial({color:0x4a3d32})); g.add(line);
   g.userData.bed=bed; bed.vis=g; bedGroup.add(g);
 }
 function addBed(pts){
@@ -645,9 +684,9 @@ addEventListener('resize',()=>{sizeRender();persp.aspect=innerWidth/innerHeight;
 /* ───────────── 시작: 예시 화단 하나 ───────────── */
 function demo(){
   const pts=[];for(let i=0;i<40;i++){const a=i/40*Math.PI*2,r=4.2+Math.sin(a*3)*.7+Math.cos(a*2)*.5;pts.push({x:Math.cos(a)*r*1.35,z:Math.sin(a)*r*.85})}
-  state.comp='prairie'; const bed={id:state.nextId++,pts,comp:'prairie',seed:20261202}; plantBed(bed);state.beds.push(bed);bedVisual(bed);
+  state.comp='starry'; const bed={id:state.nextId++,pts,comp:'starry',seed:20261202}; plantBed(bed);state.beds.push(bed);bedVisual(bed);
   const pts2=[];for(let i=0;i<30;i++){const a=i/30*Math.PI*2,r=2.4+Math.sin(a*2+1)*.4;pts2.push({x:9+Math.cos(a)*r,z:-4+Math.sin(a)*r*.9})}
-  const bed2={id:state.nextId++,pts:pts2,comp:'meadow',seed:77};plantBed(bed2);state.beds.push(bed2);bedVisual(bed2);
+  const bed2={id:state.nextId++,pts:pts2,comp:'shade',seed:77};plantBed(bed2);state.beds.push(bed2);bedVisual(bed2);
   rebuild();
 }
 const params=new URLSearchParams(location.search);
@@ -762,7 +801,7 @@ $$('[data-fx]').forEach(b=>b.onclick=()=>setPaint(b.dataset.fx==='paint'));
 
 
 
-setPaint(!params.has('plain'));
+setPaint(params.has('paint'));
 let lastT=performance.now();
 renderer.setAnimationLoop(t=>{
   const dt=Math.min(.05,(t-lastT)/1000); lastT=t;
