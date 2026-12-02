@@ -417,9 +417,10 @@ function removeBed(bed,record=true){
 const cv=renderer.domElement;
 let pointers=new Map();
 cv.addEventListener('pointerdown',e=>{
+  if(e.isPrimary) pointers.clear();
   pointers.set(e.pointerId,e);
   if(pointers.size>1){cancelDraw();return}
-  if(state.tool==='draw'&&e.button===0){const p=groundAt(e);if(!p)return;drawing=[p];cv.setPointerCapture(e.pointerId);}
+  if(state.tool==='draw'&&e.button===0){const p=groundAt(e);if(!p)return;drawing=[p];try{cv.setPointerCapture(e.pointerId)}catch(_){}}
   if(state.tool==='erase'){const p=groundAt(e);if(!p)return;const hit=[...state.beds].reverse().find(b=>inPoly(p.x,p.z,b.pts));if(hit){removeBed(hit);toast('화단을 지웠어요')}}
 });
 cv.addEventListener('pointermove',e=>{
