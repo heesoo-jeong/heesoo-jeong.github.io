@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>들정원 샌드박스 — Heesoo Jeong</title>
+<meta name="description" content="격자 위에 화단을 그리면 식물이 자연스럽게 심어지는 3D 정원 스케치 도구">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ece7dc'/%3E%3Cpath d='M9 25c2-6 2-11 1-16M16 25c0-7 1-12 3-16M23 25c-1-5-3-9-6-12' fill='none' stroke='%23556b3f' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='19' cy='8' r='2.4' fill='%23b86a8c'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#ece8df; --ink:#23241f; --muted:#7b7a72; --line:#d8d3c7;
+    --panel:rgba(255,255,253,.92); --accent:#3f5a34; --shadow:0 6px 24px rgba(40,38,30,.10),0 1px 3px rgba(40,38,30,.08);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block}
+  #app{position:fixed;inset:0}
+  .ui{transition:opacity .25s}
+  body.hide-ui .ui{opacity:0;pointer-events:none}
+  .pill{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:12px;box-shadow:var(--shadow);display:flex;gap:2px;padding:4px}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .ib{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;color:#4a4a44}
+  .ib:hover{background:rgba(0,0,0,.05)}
+  .ib.on{background:var(--ink);color:#fff}
+  .ib:disabled{opacity:.3;cursor:default}
+  .ib svg{width:18px;height:18px}
+  .seg button{height:32px;padding:0 13px;border-radius:8px;font-size:13px;color:#55554e}
+  .seg button.on{background:var(--ink);color:#fff}
+  #tools{position:fixed;left:14px;top:14px;flex-direction:column}
+  #top{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+  #right{position:fixed;right:14px;top:14px;display:flex;gap:8px}
+  #brand{position:fixed;right:18px;top:62px;font-size:11px;color:var(--muted);text-align:right;line-height:1.5}
+  #brand b{color:var(--ink);font-weight:600;letter-spacing:-.01em}
+  #empty{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;transition:opacity .3s}
+  #empty h1{margin:0 0 8px;font-size:26px;letter-spacing:-.03em;font-weight:700}
+  #empty p{margin:0;color:var(--muted);font-size:14px}
+  #panel{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(1060px,calc(100% - 28px));
+    background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px 12px}
+  #bar{display:flex;align-items:center;gap:12px}
+  #tabs{display:flex;background:#efece4;border-radius:9px;padding:3px}
+  #tabs button{height:28px;padding:0 12px;border-radius:7px;font-size:12.5px;color:#66655d}
+  #tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  #play{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center}
+  #play svg{width:12px;height:12px}
+  #time{flex:1;min-width:120px;position:relative;height:34px}
+  #months{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;font-size:10px;color:#9a988f;padding:0 2px}
+  #months span{width:0;display:flex;justify-content:center}
+  #months span.cur{color:var(--ink);font-weight:700}
+  input[type=range]{position:absolute;left:0;right:0;bottom:2px;width:100%;margin:0;-webkit-appearance:none;appearance:none;background:transparent;height:20px}
+  input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(90deg,#cdd7c0,#9fbf7e 30%,#e0b6c6 55%,#d7b57a 78%,#cfc8b8);border-radius:3px}
+  input[type=range]::-moz-range-track{height:3px;background:linear-gradient(90deg,#cdd7c0,#9fbf7e 30%,#e0b6c6 55%,#d7b57a 78%,#cfc8b8);border-radius:3px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ink);margin-top:-6.5px;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--ink);border:3px solid #fff}
+  #mlabel{font-size:13px;font-weight:600;min-width:62px}
+  #reroll{display:flex;align-items:center;gap:6px;font-size:12.5px;color:#55554e;height:30px;padding:0 10px;border-radius:8px}
+  #reroll:hover{background:rgba(0,0,0,.05)}
+  #reroll svg{width:14px;height:14px}
+  #content{margin-top:10px}
+  #cards{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  #cards::-webkit-scrollbar{display:none}
+  .card{flex:0 0 150px;text-align:left;border:1px solid transparent;border-radius:11px;padding:8px;background:#f6f4ee}
+  .card:hover{background:#f1eee6}
+  .card.on{border-color:var(--ink);background:#fff}
+  .chips{display:flex;height:12px;border-radius:3px;overflow:hidden;margin-bottom:8px}
+  .chips i{flex:1}
+  .card b{display:block;font-size:12.5px;font-weight:600;letter-spacing:-.02em;line-height:1.3;min-height:32px}
+  .card small{font-size:11px;color:var(--muted)}
+  #plants{display:none;max-height:190px;overflow-y:auto}
+  .prow{display:grid;grid-template-columns:14px 1fr 46px minmax(140px,1.4fr);align-items:center;gap:10px;padding:5px 2px;font-size:12.5px;border-bottom:1px solid #efece5}
+  .prow .dot{width:12px;height:12px;border-radius:50%}
+  .prow em{font-style:normal;color:var(--muted);font-size:11px;margin-left:6px}
+  .prow .h{color:var(--muted);font-size:11.5px;text-align:right}
+  .bloom{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}
+  .bloom i{height:8px;border-radius:2px;background:#ebe8e0}
+  #stats{position:fixed;left:14px;bottom:auto;top:auto;font-size:11px;color:var(--muted)}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:12.5px;padding:8px 14px;border-radius:9px;opacity:0;transition:opacity .25s;pointer-events:none}
+  #toast.show{opacity:1}
+  #hint{position:fixed;left:50%;transform:translateX(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+  @media (max-width:640px){
+    #tools{top:10px;left:10px}
+    #top{left:62px;transform:none}
+    #brand{display:none}
+    #panel{bottom:calc(env(safe-area-inset-bottom) + 8px);width:calc(100% - 16px);padding:8px}
+    #bar{flex-wrap:wrap;gap:8px}
+    #time{order:5;flex-basis:100%}
+    #mlabel{margin-left:auto}
+    .card{flex-basis:128px}
+    .card b{font-size:12px;min-height:30px}
+    #top{top:10px} #right{top:10px;right:10px;gap:6px}
+    #empty h1{font-size:21px}
+    .prow{grid-template-columns:12px 1fr 38px 110px;gap:6px;font-size:12px}
+    .prow em{display:none}
+    #hint{display:none}
+  }
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="empty" class="ui"><h1>화단을 그려보세요</h1><p>격자 위에 영역을 둘러 그리면 식물이 저절로 심어집니다.</p></div>
+
+<div id="tools" class="pill ui">
+  <button class="ib on" data-tool="draw" title="화단 그리기 (D)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c1.5-4 3-6 6-6 2.5 0 3 2 5.5 2S20 13 20 9"/><path d="M14.5 4.5l3 3L9 16l-4 1 1-4z"/></svg></button>
+  <button class="ib" data-tool="move" title="둘러보기 (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5v-2a1.5 1.5 0 0 1 3 0V12M14 12v-1a1.5 1.5 0 0 1 3 0v4.5a5.5 5.5 0 0 1-5.5 5.5h-1a5.5 5.5 0 0 1-4.6-2.5L3.5 15a1.5 1.5 0 0 1 2.5-1.6L8 15.5"/></svg></button>
+  <button class="ib" data-tool="erase" title="화단 지우기 (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h12M5.5 14.5l8-8a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L12 18H8.5z"/><path d="M9 11l5 5"/></svg></button>
+</div>
+
+<div id="top" class="ui">
+  <div class="pill seg"><button data-view="plan">평면</button><button data-view="3d" class="on">3D</button></div>
+</div>
+
+<div id="right" class="ui">
+  <div class="pill">
+    <button class="ib" id="undo" title="되돌리기 (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button class="ib" id="clear" title="모두 지우기" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+  </div>
+  <div class="pill">
+    <button class="ib" id="snap" title="이미지 저장"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  </div>
+</div>
+<div id="brand" class="ui"><b>들정원 샌드박스</b><br>Heesoo Jeong · 2026</div>
+<div id="toast"></div>
+
+<div id="panel" class="ui">
+  <div id="bar">
+    <div id="tabs"><button class="on" data-tab="cards">구성</button><button data-tab="plants">식물</button></div>
+    <button id="play" title="계절 재생"><svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg></button>
+    <div id="time"><div id="months"></div><input id="slider" type="range" min="0" max="11.99" step="0.01" value="5.5"></div>
+    <div id="mlabel">6월 중순</div>
+    <button id="reroll" title="같은 구성으로 다시 배치 (R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>다시 심기</button>
+  </div>
+  <div id="content">
+    <div id="cards"></div>
+    <div id="plants"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './lib/OrbitControls.js';
+
+/* ───────────── 식물 데이터 ─────────────
+   type: grass(풀 형태) | clump(덤불 형태)
+   head: plume 이삭 · daisy 데이지 · spike 수상꽃 · globe 구형 · umbel 산방꽃 · none
+   h: 개화기 높이(m), bloom: [시작월, 끝월] */
+const SP = {
+  eoksae:   {ko:'억새', la:'Miscanthus sinensis', type:'grass', head:'plume', h:1.6, w:.75, bloom:[9,10], fl:'#e6dcc6', leaf:'#76875a', fall:'#c9a56e', heads:5},
+  sukeuryeong:{ko:'수크령', la:'Pennisetum alopecuroides', type:'grass', head:'plume', h:.75, w:.55, bloom:[8,10], fl:'#b59a8a', leaf:'#7f9160', fall:'#c7aa75', heads:6},
+  molinia:  {ko:'몰리니아', la:'Molinia caerulea', type:'grass', head:'plume', h:1.1, w:.45, bloom:[8,9], fl:'#9b8a6a', leaf:'#6f8556', fall:'#d4a85c', heads:7, thin:true},
+  saechoo:  {ko:'사초', la:'Carex', type:'grass', head:'none', h:.35, w:.4, bloom:[5,5], fl:'#8a8a5f', leaf:'#8c9a5c', fall:'#a5965e', heads:0, ever:true},
+  stipa:    {ko:'나래새', la:'Stipa tenuissima', type:'grass', head:'plume', h:.55, w:.4, bloom:[6,8], fl:'#e8dcb0', leaf:'#a9b276', fall:'#dccb94', heads:8, thin:true},
+  echinacea:{ko:'에키네시아', la:'Echinacea purpurea', type:'clump', head:'daisy', h:.9, w:.45, bloom:[7,8], fl:'#c86b98', leaf:'#5e7a45', heads:4},
+  rudbeckia:{ko:'루드베키아', la:'Rudbeckia fulgida', type:'clump', head:'daisy', h:.7, w:.45, bloom:[7,9], fl:'#e9b62c', leaf:'#5a7542', heads:6},
+  helenium: {ko:'헬레니움', la:'Helenium', type:'clump', head:'daisy', h:1.0, w:.45, bloom:[8,9], fl:'#d0642c', leaf:'#5e7745', heads:6},
+  gujeolcho:{ko:'구절초', la:'Chrysanthemum zawadskii', type:'clump', head:'daisy', h:.5, w:.4, bloom:[9,10], fl:'#f4efe6', leaf:'#6c8450', heads:7},
+  ssukbu:   {ko:'쑥부쟁이', la:'Aster yomena', type:'clump', head:'daisy', h:.8, w:.45, bloom:[9,10], fl:'#a99ad0', leaf:'#5f7a4a', heads:8, small:true},
+  sangguk:  {ko:'산국', la:'Chrysanthemum boreale', type:'clump', head:'daisy', h:.9, w:.45, bloom:[10,10], fl:'#f0cf3e', leaf:'#617c47', heads:10, small:true},
+  salvia:   {ko:'살비아 네모로사', la:'Salvia nemorosa', type:'clump', head:'spike', h:.55, w:.4, bloom:[5,7], fl:'#5b4aa0', leaf:'#5b7748', heads:7},
+  agastache:{ko:'아가스타케', la:'Agastache', type:'clump', head:'spike', h:.9, w:.4, bloom:[7,9], fl:'#7d6bb8', leaf:'#62804c', heads:6},
+  veronicastrum:{ko:'냉초', la:'Veronicastrum', type:'clump', head:'spike', h:1.5, w:.45, bloom:[7,8], fl:'#d9d2ea', leaf:'#4f6d3f', heads:6, tall:true},
+  liatris:  {ko:'리아트리스', la:'Liatris spicata', type:'clump', head:'spike', h:.8, w:.3, bloom:[7,8], fl:'#a2479a', leaf:'#5d7a45', heads:4, tall:true},
+  perovskia:{ko:'러시안 세이지', la:'Perovskia', type:'clump', head:'spike', h:1.0, w:.5, bloom:[7,9], fl:'#9aa6d6', leaf:'#a0ad9a', heads:9, thin:true},
+  kkotbeom: {ko:'꽃범의꼬리', la:'Physostegia', type:'clump', head:'spike', h:.8, w:.4, bloom:[8,9], fl:'#e0a6c0', leaf:'#5c7a46', heads:5},
+  eryngium: {ko:'에린지움', la:'Eryngium planum', type:'clump', head:'globe', h:.8, w:.4, bloom:[7,8], fl:'#7f9bc6', leaf:'#7b8f86', heads:9, small:true},
+  jeolgut:  {ko:'절굿대', la:'Echinops setifer', type:'clump', head:'globe', h:1.1, w:.45, bloom:[7,8], fl:'#6f86c4', leaf:'#6f826a', heads:4},
+  allium:   {ko:'알리움', la:'Allium', type:'clump', head:'globe', h:.8, w:.25, bloom:[5,6], fl:'#9a5fb5', leaf:'#78905a', heads:1, big:true},
+  achillea: {ko:'톱풀', la:'Achillea', type:'clump', head:'umbel', h:.7, w:.4, bloom:[6,8], fl:'#e5c45a', leaf:'#7a8d5f', heads:5},
+  achilleaP:{ko:'분홍 톱풀', la:'Achillea millefolium', type:'clump', head:'umbel', h:.6, w:.4, bloom:[6,8], fl:'#e3a3ac', leaf:'#76895c', heads:5},
+  sedum:    {ko:'꿩의비름', la:'Hylotelephium', type:'clump', head:'umbel', h:.5, w:.4, bloom:[8,10], fl:'#c7838c', leaf:'#8aa07c', heads:4},
+  verbena:  {ko:'버베나', la:'Verbena bonariensis', type:'clump', head:'umbel', h:1.4, w:.3, bloom:[7,10], fl:'#8a56b0', leaf:'#5b7744', heads:5, thin:true, small:true, tall:true},
+  stachys:  {ko:'램스이어', la:"Stachys byzantina", type:'clump', head:'spike', h:.35, w:.45, bloom:[6,6], fl:'#b9a2c4', leaf:'#bfc4b4', heads:3, ever:true},
+  sanguisorba:{ko:'오이풀', la:'Sanguisorba', type:'clump', head:'spike', h:1.2, w:.4, bloom:[8,9], fl:'#7d2c3c', leaf:'#5a7646', heads:9, small:true, thin:true},
+};
+
+/* ───────────── 구성(믹스) ───────────── */
+const COMPS = [
+  {id:'meadow', ko:'억새 들판', mix:{eoksae:5, molinia:3, sukeuryeong:2, ssukbu:2, gujeolcho:1.5, sanguisorba:1}},
+  {id:'blue', ko:'푸른 여름 화단', mix:{salvia:3, agastache:3, eryngium:2, jeolgut:1.5, perovskia:2, stipa:3, achillea:1}},
+  {id:'autumn', ko:'늦가을 들국화', mix:{gujeolcho:3, ssukbu:3, sangguk:2.5, eoksae:2, sukeuryeong:2, sedum:1.5}},
+  {id:'silver', ko:'은빛 건조 경사', mix:{perovskia:3, stachys:3, eryngium:2, stipa:4, achillea:1.5, allium:1}},
+  {id:'sunset', ko:'따뜻한 노을빛', mix:{rudbeckia:3, helenium:2.5, achillea:2, sukeuryeong:3, sanguisorba:1.2, molinia:1.5}},
+  {id:'pastel', ko:'파스텔 정원', mix:{achilleaP:3, kkotbeom:2, veronicastrum:1.5, gujeolcho:1.5, stipa:3, allium:1.2, salvia:1.5}},
+  {id:'prairie', ko:'자줏빛 프레리', mix:{echinacea:3, liatris:2.5, verbena:2, molinia:3, veronicastrum:1.5, agastache:1.5}},
+  {id:'edge', ko:'집 앞 사계절 화단', mix:{saechoo:3, salvia:2, sedum:2, allium:1.2, rudbeckia:1.5, sukeuryeong:2, stachys:1.5}},
+];
+
+/* ───────────── 유틸 ───────────── */
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ss=x=>{x=clamp(x);return x*x*(3-2*x)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function hash2(x,y,s){let h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(s,2246822519);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296}
+function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  return lerp(lerp(hash2(xi,yi,s),hash2(xi+1,yi,s),u),lerp(hash2(xi,yi+1,s),hash2(xi+1,yi+1,s),u),v)}
+function inPoly(x,z,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)c=!c}return c}
+function polyArea(p){let s=0;for(let i=0,j=p.length-1;i<p.length;j=i++)s+=(p[j].x+p[i].x)*(p[j].z-p[i].z);return Math.abs(s/2)}
+const C=h=>new THREE.Color(h);
+const STRAW=C('#b39a72'), DEAD=C('#7d6a52'), SEED=C('#5e4a38');
+
+/* ───────────── 장면 ───────────── */
+const app=document.getElementById('app');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+app.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=C('#ece8df');
+scene.fog=new THREE.Fog(0xece8df,38,80);
+
+const persp=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,300);
+persp.position.set(10.5,8.5,13.5);
+const ortho=new THREE.OrthographicCamera(-1,1,1,-1,.1,300);
+ortho.position.set(0,60,0.001); ortho.zoom=1;
+let camera=persp;
+function sizeOrtho(){const a=innerWidth/innerHeight,h=Math.max(11,8.5/a);ortho.left=-h*a;ortho.right=h*a;ortho.top=h;ortho.bottom=-h;ortho.updateProjectionMatrix()}
+sizeOrtho();
+
+const controls=new OrbitControls(persp,renderer.domElement);
+controls.target.set(innerWidth<innerHeight?.8:2.5,0,-1); controls.enableDamping=true; controls.dampingFactor=.08;
+controls.maxPolarAngle=Math.PI*.47; controls.minDistance=4; controls.maxDistance=60;
+if(innerWidth/innerHeight<1){const d=persp.position.clone().sub(controls.target);persp.position.copy(controls.target).add(d.multiplyScalar(Math.min(1.9,.95/(innerWidth/innerHeight))))}
+const controlsO=new OrbitControls(ortho,renderer.domElement);
+controlsO.enableRotate=false; controlsO.enableDamping=true; controlsO.minZoom=.3; controlsO.maxZoom=6;
+controlsO.screenSpacePanning=true; controlsO.enabled=false;
+
+scene.add(new THREE.HemisphereLight(0xfffbf0,0xb8ad95,1.25));
+const sun=new THREE.DirectionalLight(0xfff4e2,2.1);
+sun.position.set(-10,18,8); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-.0006; sun.shadow.normalBias=.02;
+Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,near:1,far:60});
+scene.add(sun);
+
+// 바닥 + 격자
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({color:0xefebe2,roughness:1}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+const grid=new THREE.GridHelper(80,80,0xd6d0c2,0xddd8cc); grid.position.y=.002; scene.add(grid);
+const grid5=new THREE.GridHelper(80,16,0xc9c2b1,0xc9c2b1); grid5.position.y=.003; scene.add(grid5);
+
+/* ───────────── 지오메트리 ───────────── */
+function grassGeo(n,thin){
+  const pos=[],r=rng(7);
+  for(let i=0;i<n;i++){
+    const a=i/n*Math.PI*2+r()*.5, lean=.15+r()*(thin?.28:.42), h=.65+r()*.35, w=thin?.018:.035, r0=.04+r()*.06;
+    const bx=Math.cos(a)*r0,bz=Math.sin(a)*r0, tx=Math.cos(a)*(r0+lean),tz=Math.sin(a)*(r0+lean);
+    const px=-Math.sin(a)*w,pz=Math.cos(a)*w;
+    pos.push(bx-px,0,bz-pz, bx+px,0,bz+pz, tx,h,tz);
+    const mx=(bx+tx)/2+Math.cos(a)*.04,mz=(bz+tz)/2+Math.sin(a)*.04;
+    pos.push(bx+px,0,bz+pz, mx+px*.6,h*.55,mz+pz*.6, tx,h,tz);
+  }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.computeVertexNormals(); return g;
+}
+function clumpGeo(){const g=new THREE.IcosahedronGeometry(.5,1);g.scale(1,1,1);g.translate(0,.5,0);
+  const p=g.attributes.position,r=rng(3);for(let i=0;i<p.count;i++){const y=p.getY(i);p.setXYZ(i,p.getX(i)*(.85+r()*.3),Math.max(0,y),p.getZ(i)*(.85+r()*.3))}g.computeVertexNormals();return g}
+const GEO={
+  grass:grassGeo(22,false), grassThin:grassGeo(34,true), clump:clumpGeo(),
+  stem:(()=>{const g=new THREE.CylinderGeometry(.006,.01,1,4,1,true);g.translate(0,.5,0);return g})(),
+  plume:(()=>{const g=new THREE.ConeGeometry(.045,.32,5);g.translate(0,-.12,0);return g})(),
+  daisy:(()=>{const g=new THREE.CylinderGeometry(.06,.045,.02,9);return g})(),
+  spike:(()=>{const g=new THREE.ConeGeometry(.032,.26,6);g.translate(0,.1,0);return g})(),
+  globe:new THREE.IcosahedronGeometry(.045,1),
+  umbel:(()=>{const g=new THREE.CylinderGeometry(.08,.03,.04,9);return g})(),
+};
+const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.9,flatShading:true,...o});
+
+/* ───────────── 상태 ───────────── */
+const state={tool:'draw',view:'3d',comp:COMPS[0].id,month:5.5,beds:[],history:[],playing:false,nextId:1};
+const bedGroup=new THREE.Group(); scene.add(bedGroup);
+const plantGroup=new THREE.Group(); scene.add(plantGroup);
+let meshes={}; // speciesKey → {fol,stem,head,plants,heads}
+
+/* ───────────── 식재 알고리즘 ───────────── */
+function plantBed(bed){
+  const comp=COMPS.find(c=>c.id===bed.comp), keys=Object.keys(comp.mix), r=rng(bed.seed);
+  const total=keys.reduce((s,k)=>s+comp.mix[k],0);
+  let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9; for(const p of bed.pts){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z)}
+  const cell=.42, out=[];
+  for(let x=minX;x<=maxX;x+=cell)for(let z=minZ;z<=maxZ;z+=cell){
+    const px=x+(r()-.5)*cell*.85, pz=z+(r()-.5)*cell*.85;
+    if(!inPoly(px,pz,bed.pts)) continue;
+    // 드리프트: 종마다 부드러운 노이즈로 군락을 만든다
+    let best=null,bs=-1;
+    keys.forEach((k,i)=>{const sp=SP[k],sc=sp.type==='grass'&&comp.mix[k]>=3?1.4:2.4;
+      const n=vnoise(px/sc,pz/sc,bed.seed*31+i*97);
+      const s=(comp.mix[k]/total)*(.25+Math.pow(n,2.2)*2.2)*(.75+r()*.5);
+      if(s>bs){bs=s;best=k}});
+    const sp=SP[best];
+    if(sp.w>.6 && r()<.45) continue; // 큰 풀은 조금 성기게
+    out.push({k:best,x:px,z:pz,rot:r()*Math.PI*2,s:.8+r()*.4,hs:.85+r()*.3,lx:(r()-.5)*.08,lz:(r()-.5)*.08,
+      heads:Array.from({length:Math.max(0,Math.round(sp.heads*(.7+r()*.6)))},()=>{const a=r()*Math.PI*2,d=Math.sqrt(r())*sp.w*.32;return{dx:Math.cos(a)*d,dz:Math.sin(a)*d,h:.82+r()*.28,tilt:(r()-.5)*.25,ta:r()*Math.PI*2}})});
+  }
+  bed.plants=out;
+}
+
+/* ───────────── 계절 모델 ───────────── */
+function season(sp,m){ // m: 1.0 ~ 12.99
+  let grow,fol;
+  const leaf=C(sp.leaf);
+  if(sp.type==='grass'){
+    if(sp.ever){grow=m<3.5||m>11.5?.7:lerp(.7,1,ss((m-3.5)/3));fol=leaf.clone().lerp(C(sp.fall),m>10?ss((m-10)/2):m<3.5?1-ss((m-2.5)/1):0);}
+    else{
+      if(m<3) grow=.85; else if(m<3.5) grow=lerp(.85,.08,(m-3)/.5); else if(m<8) grow=lerp(.08,1,ss((m-3.5)/4.5)); else if(m<12) grow=1; else grow=lerp(1,.85,m-12);
+      const fall=C(sp.fall);
+      if(m<3.5) fol=fall; else if(m<4.5) fol=fall.clone().lerp(leaf,m-3.5); else if(m<9.2) fol=leaf; else fol=leaf.clone().lerp(fall,ss((m-9.2)/1.8));
+    }
+  }else{
+    if(sp.ever){grow=m<4||m>11?.55:lerp(.55,1,ss((m-4)/2));fol=leaf;}
+    else{
+      if(m<3.2) grow=.0; else if(m<6) grow=lerp(.05,1,ss((m-3.2)/2.8)); else if(m<10.5) grow=1; else grow=lerp(1,.5,ss((m-10.5)/1.6));
+      fol=m<3.6?DEAD.clone():leaf.clone().lerp(DEAD,m>10?ss((m-10)/2):0);
+    }
+  }
+  // 꽃 → 씨앗 머리
+  const [s,e]=sp.bloom; let bloom=0,seed=0;
+  if(sp.head!=='none'){
+    const on=ss((m-s)/.6), off=ss((m-(e+1))/.7);
+    bloom=on*(1-off);
+    seed=off;
+    if(m<3.6 && !(sp.head==='globe'&&sp.big)) seed=1-ss((m-3.1)/.5); // 겨울 실루엣 → 3월 정리
+    if(sp.big && m>e+1.8) seed=0;
+  }
+  const headC=C(sp.fl).lerp(sp.type==='grass'?STRAW:SEED,seed>0?clamp(seed/(bloom+seed+1e-6)):0);
+  const headS=bloom+seed*(sp.type==='grass'?.95:.8);
+  // 꽃대 높이: 봄 생장에 맞춰 자람
+  let stemGrow = sp.type==='grass' ? grow : (m<3.6 ? (seed>0?.95:0) : lerp(.15,1,ss((m-4)/(Math.max(s-4,1)))) );
+  if(sp.type!=='grass' && m>10.5 && seed>0) stemGrow=lerp(1,.9,ss((m-10.5)/2));
+  return {grow,fol,headC,headS,stemGrow};
+}
+
+/* ───────────── 메쉬 생성/갱신 ───────────── */
+function rebuild(){
+  for(const k in meshes){const o=meshes[k];[o.fol,o.stem,o.head].forEach(mm=>{if(mm){plantGroup.remove(mm);mm.material.dispose()}})}
+  meshes={};
+  const by={};
+  for(const b of state.beds)for(const p of b.plants)(by[p.k]??=[]).push(p);
+  for(const k in by){
+    const sp=SP[k],list=by[k];
+    const nHeads=list.reduce((s,p)=>s+p.heads.length,0);
+    const fg=sp.type==='grass'?(sp.thin?GEO.grassThin:GEO.grass):GEO.clump;
+    const fol=new THREE.InstancedMesh(fg,mat(sp.leaf,{side:sp.type==='grass'?THREE.DoubleSide:THREE.FrontSide}),list.length);
+    fol.castShadow=fol.receiveShadow=true;
+    plantGroup.add(fol);
+    let stem=null,head=null;
+    if(nHeads){
+      stem=new THREE.InstancedMesh(GEO.stem,mat(sp.leaf),nHeads); stem.castShadow=true;
+      head=new THREE.InstancedMesh(GEO[sp.head],mat(sp.fl,{roughness:.8}),nHeads); head.castShadow=true;
+      plantGroup.add(stem,head);
+    }
+    meshes[k]={fol,stem,head,list};
+  }
+  updateSeason();
+}
+const O=new THREE.Object3D(), up=new THREE.Vector3(0,1,0);
+function updateSeason(){
+  const m=1+state.month;
+  for(const k in meshes){
+    const sp=SP[k],o=meshes[k],se=season(sp,m);
+    o.fol.material.color.copy(se.fol);
+    if(o.stem){o.stem.material.color.copy(se.fol).multiplyScalar(.85);o.head.material.color.copy(se.headC)}
+    let hi=0;
+    o.list.forEach((p,i)=>{
+      const g=se.grow;
+      if(sp.type==='grass'){O.position.set(p.x,0,p.z);O.rotation.set(p.lx,p.rot,p.lz);const H=sp.h*.72*p.hs*Math.max(g,.001);O.scale.set(sp.w*1.3*p.s*(.5+.5*g),H,sp.w*1.3*p.s*(.5+.5*g));}
+      else{O.position.set(p.x,0,p.z);O.rotation.set(0,p.rot,0);const fh=(sp.ever?.7:.42)*sp.h*p.hs*Math.max(g,.001);const fw=sp.w*p.s*(.35+.65*g)*(sp.tall?.75:1);O.scale.set(fw,fh,fw);}
+      O.updateMatrix(); o.fol.setMatrixAt(i,O.matrix);
+      if(o.stem){
+        for(const hd of p.heads){
+          const H=sp.h*p.hs*hd.h*se.stemGrow, vis=se.headS>.02&&H>.03;
+          const bx=p.x+hd.dx*(.6+.4*se.stemGrow), bz=p.z+hd.dz*(.6+.4*se.stemGrow);
+          const tx=Math.cos(hd.ta)*hd.tilt*H*.35, tz=Math.sin(hd.ta)*hd.tilt*H*.35;
+          // 꽃대
+          const dir=new THREE.Vector3(tx,H,tz); const len=dir.length();
+          O.position.set(bx,0,bz); O.quaternion.setFromUnitVectors(up,dir.normalize()); O.scale.set(1,vis||sp.type==='grass'?len:0.0001,1);
+          if(!vis && sp.type!=='grass') O.scale.set(0,0,0);
+          O.updateMatrix(); o.stem.setMatrixAt(hi,O.matrix);
+          // 꽃
+          const hs=vis?se.headS*(sp.big?2.6:sp.small?.75:1)*(.85+hd.h*.2):0;
+          O.position.set(bx+tx,H,bz+tz); O.rotation.set(hd.tilt*.6,hd.ta,0); O.scale.setScalar(Math.max(hs,0.0001));
+          if(sp.head==='plume'){O.scale.set(hs,hs*(sp.h>1.2?1.6:1),hs)}
+          O.updateMatrix(); o.head.setMatrixAt(hi,O.matrix);
+          hi++;
+        }
+      }
+    });
+    o.fol.instanceMatrix.needsUpdate=true;
+    if(o.stem){o.stem.instanceMatrix.needsUpdate=true;o.head.instanceMatrix.needsUpdate=true}
+  }
+}
+
+/* ───────────── 화단 그리기 ───────────── */
+const ray=new THREE.Raycaster(), ndc=new THREE.Vector2(), plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+function groundAt(e){const r=renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);const v=new THREE.Vector3();return ray.ray.intersectPlane(plane,v)?v:null}
+let drawing=null, drawLine=null;
+const lineMat=new THREE.LineBasicMaterial({color:0x23241f});
+function bedVisual(bed){
+  const g=new THREE.Group();
+  const sh=new THREE.Shape(bed.pts.map(p=>new THREE.Vector2(p.x,-p.z)));
+  const soil=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshStandardMaterial({color:0xcfc5ad,roughness:1}));
+  soil.rotation.x=-Math.PI/2; soil.position.y=.006; soil.receiveShadow=true; g.add(soil);
+  const lg=new THREE.BufferGeometry().setFromPoints(bed.pts.map(p=>new THREE.Vector3(p.x,.012,p.z)));
+  const line=new THREE.LineLoop(lg,new THREE.LineBasicMaterial({color:0x8b8068})); g.add(line);
+  g.userData.bed=bed; bed.vis=g; bedGroup.add(g);
+}
+function addBed(pts){
+  const bed={id:state.nextId++,pts,comp:state.comp,seed:(Math.random()*1e9)|0};
+  plantBed(bed); state.beds.push(bed); bedVisual(bed); state.history.push({type:'add',bed}); rebuild(); refreshUI();
+  toast(`${COMPS.find(c=>c.id===bed.comp).ko} · ${bed.plants.length}주 식재`);
+}
+function removeBed(bed,record=true){
+  state.beds=state.beds.filter(b=>b!==bed); bedGroup.remove(bed.vis);
+  if(record) state.history.push({type:'remove',bed}); rebuild(); refreshUI();
+}
+const cv=renderer.domElement;
+let pointers=new Map();
+cv.addEventListener('pointerdown',e=>{
+  pointers.set(e.pointerId,e);
+  if(pointers.size>1){cancelDraw();return}
+  if(state.tool==='draw'&&e.button===0){const p=groundAt(e);if(!p)return;drawing=[p];cv.setPointerCapture(e.pointerId);}
+  if(state.tool==='erase'){const p=groundAt(e);if(!p)return;const hit=[...state.beds].reverse().find(b=>inPoly(p.x,p.z,b.pts));if(hit){removeBed(hit);toast('화단을 지웠어요')}}
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drawing)return; const p=groundAt(e); if(!p)return;
+  const last=drawing[drawing.length-1]; if(last.distanceTo(p)<.18)return;
+  drawing.push(p);
+  if(drawLine){scene.remove(drawLine);drawLine.geometry.dispose()}
+  drawLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([...drawing,drawing[0]].map(v=>new THREE.Vector3(v.x,.02,v.z))),lineMat);
+  scene.add(drawLine);
+});
+function cancelDraw(){drawing=null;if(drawLine){scene.remove(drawLine);drawLine.geometry.dispose();drawLine=null}}
+function endDraw(e){
+  pointers.delete(e.pointerId);
+  if(!drawing)return; const pts=drawing.map(v=>({x:v.x,z:v.z})); cancelDraw();
+  if(pts.length>=4&&polyArea(pts)>.6) addBed(pts);
+  else if(pts.length>1) toast('조금 더 크게 둘러 그려주세요');
+}
+cv.addEventListener('pointerup',endDraw); cv.addEventListener('pointercancel',endDraw);
+
+/* ───────────── UI ───────────── */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+function setTool(t){state.tool=t;$$('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));applyControls();cv.style.cursor=t==='move'?'grab':t==='erase'?'not-allowed':'crosshair'}
+function applyControls(){const free=state.tool==='move';
+  controls.enabled=state.view==='3d'&&free; controlsO.enabled=state.view==='plan'&&free;
+  // 그리기 모드에서도 휠 확대는 허용
+}
+$$('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+function setView(v){state.view=v;$$('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  camera=v==='plan'?ortho:persp; if(v==='plan'){ortho.position.set(controls.target.x,60,controls.target.z+.001);controlsO.target.copy(controls.target).setY(0);controlsO.update()}
+  applyControls()}
+$$('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+cv.addEventListener('wheel',e=>{if(state.tool==='move')return;e.preventDefault();
+  if(state.view==='plan'){ortho.zoom=clamp(ortho.zoom*(e.deltaY>0?.92:1.08),.3,6);ortho.updateProjectionMatrix()}
+  else{const d=persp.position.clone().sub(controls.target);d.multiplyScalar(e.deltaY>0?1.08:.93);if(d.length()>4&&d.length()<60)persp.position.copy(controls.target).add(d)}},{passive:false});
+
+// 구성 카드
+function chipsFor(c){const ks=Object.keys(c.mix).sort((a,b)=>c.mix[b]-c.mix[a]);return ks.map(k=>`<i style="background:${SP[k].type==='grass'?SP[k].fall:SP[k].fl}"></i>`).join('')}
+$('#cards').innerHTML=COMPS.map(c=>`<button class="card" data-comp="${c.id}"><div class="chips">${chipsFor(c)}</div><b>${c.ko}</b><small>${Object.keys(c.mix).length}종</small></button>`).join('');
+$$('.card').forEach(b=>b.onclick=()=>{state.comp=b.dataset.comp;refreshUI();if(state.tool!=='draw')setTool('draw')});
+// 식물 목록
+function renderPlants(){
+  const c=COMPS.find(x=>x.id===state.comp);
+  $('#plants').innerHTML=Object.keys(c.mix).map(k=>{const s=SP[k];const [b,e]=s.bloom;
+    return `<div class="prow"><span class="dot" style="background:${s.head==='none'?s.leaf:s.fl}"></span><span>${s.ko}<em>${s.la}</em></span><span class="h">${s.h.toFixed(1)}m</span>
+    <span class="bloom">${Array.from({length:12},(_,i)=>`<i style="${i+1>=b&&i+1<=e&&s.head!=='none'?'background:'+s.fl:''}"></i>`).join('')}</span></div>`}).join('');
+}
+$$('[data-tab]').forEach(b=>b.onclick=()=>{$$('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));$('#cards').style.display=b.dataset.tab==='cards'?'flex':'none';$('#plants').style.display=b.dataset.tab==='plants'?'block':'none'});
+// 시간
+$('#months').innerHTML=Array.from({length:12},(_,i)=>`<span>${i+1}</span>`).join('');
+function monthLabel(v){const mi=Math.floor(v),f=v-mi;return `${mi+1}월 ${f<.34?'초':f<.67?'중순':'하순'}`}
+function setMonth(v){state.month=((v%12)+12)%12;$('#slider').value=state.month;$('#mlabel').textContent=monthLabel(state.month);
+  $$('#months span').forEach((s,i)=>s.classList.toggle('cur',i===Math.floor(state.month)));updateSeason()}
+$('#slider').oninput=e=>setMonth(+e.target.value);
+const playIco='<svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>',pauseIco='<svg viewBox="0 0 12 12"><path d="M2.5 1.5h2.5v9H2.5zM7 1.5h2.5v9H7z" fill="currentColor"/></svg>';
+function togglePlay(){state.playing=!state.playing;$('#play').innerHTML=state.playing?pauseIco:playIco}
+$('#play').onclick=togglePlay;
+// 다시 심기 / 되돌리기 / 지우기
+function reroll(){if(!state.beds.length){toast('먼저 화단을 그려주세요');return}
+  state.beds.forEach(b=>{b.seed=(Math.random()*1e9)|0;plantBed(b)});rebuild();toast('새로 배치했어요')}
+$('#reroll').onclick=reroll;
+function undo(){const h=state.history.pop();if(!h)return;
+  if(h.type==='add'){removeBed(h.bed,false)}
+  else if(h.type==='remove'){state.beds.push(h.bed);bedGroup.add(h.bed.vis);rebuild();refreshUI()}
+  else if(h.type==='clear'){h.beds.forEach(b=>{state.beds.push(b);bedGroup.add(b.vis)});rebuild();refreshUI()}}
+$('#undo').onclick=undo;
+$('#clear').onclick=()=>{if(!state.beds.length)return;const beds=[...state.beds];beds.forEach(b=>bedGroup.remove(b.vis));state.beds=[];state.history.push({type:'clear',beds});rebuild();refreshUI();toast('모두 지웠어요 · 되돌리기 가능')};
+$('#snap').onclick=()=>{renderer.render(scene,camera);const a=document.createElement('a');a.download=`garden-${monthLabel(state.month).replace(/\s/g,'')}.png`;a.href=renderer.domElement.toDataURL('image/png');a.click();toast('이미지를 저장했어요')};
+function refreshUI(){
+  $$('.card').forEach(b=>b.classList.toggle('on',b.dataset.comp===state.comp));
+  renderPlants();
+  $('#empty').style.opacity=state.beds.length?0:1;
+  $('#undo').disabled=!state.history.length; $('#clear').disabled=!state.beds.length;
+}
+let tt; function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('show'),1600)}
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'&&e.key!=='h')return;
+  const k=e.key.toLowerCase();
+  if((e.metaKey||e.ctrlKey)&&k==='z'){e.preventDefault();undo();return}
+  if(k==='h')document.body.classList.toggle('hide-ui');
+  else if(k==='d')setTool('draw'); else if(k==='v')setTool('move'); else if(k==='e')setTool('erase');
+  else if(k==='r')reroll(); else if(k===' '){e.preventDefault();togglePlay()}
+  else if(k==='p')setView(state.view==='plan'?'3d':'plan');
+  else if(k==='arrowright')setMonth(state.month+.25); else if(k==='arrowleft')setMonth(state.month-.25);
+});
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);persp.aspect=innerWidth/innerHeight;persp.updateProjectionMatrix();sizeOrtho()});
+
+/* ───────────── 시작: 예시 화단 하나 ───────────── */
+function demo(){
+  const pts=[];for(let i=0;i<40;i++){const a=i/40*Math.PI*2,r=4.2+Math.sin(a*3)*.7+Math.cos(a*2)*.5;pts.push({x:Math.cos(a)*r*1.35,z:Math.sin(a)*r*.85})}
+  state.comp='prairie'; const bed={id:state.nextId++,pts,comp:'prairie',seed:20261202}; plantBed(bed);state.beds.push(bed);bedVisual(bed);
+  const pts2=[];for(let i=0;i<30;i++){const a=i/30*Math.PI*2,r=2.4+Math.sin(a*2+1)*.4;pts2.push({x:9+Math.cos(a)*r,z:-4+Math.sin(a)*r*.9})}
+  const bed2={id:state.nextId++,pts:pts2,comp:'meadow',seed:77};plantBed(bed2);state.beds.push(bed2);bedVisual(bed2);
+  rebuild();
+}
+const params=new URLSearchParams(location.search);
+if(!params.has('empty')) demo();
+setMonth(params.has('m')?(+params.get('m')-1):7.5); refreshUI(); setTool('draw');
+if(params.get('view')==='plan')setView('plan');
+
+let lastT=performance.now();
+renderer.setAnimationLoop(t=>{
+  const dt=Math.min(.05,(t-lastT)/1000); lastT=t;
+  if(state.playing) setMonth(state.month+dt*.9);
+  if(state.view==='3d')controls.update(); else controlsO.update();
+  renderer.render(scene,camera);
+});
+window.__garden={state,setMonth,setView};
+</script>
+</body>
+</html>
