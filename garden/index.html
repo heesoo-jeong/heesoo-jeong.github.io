@@ -237,6 +237,7 @@ function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u
 function inPoly(x,z,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)c=!c}return c}
 function polyArea(p){let s=0;for(let i=0,j=p.length-1;i<p.length;j=i++)s+=(p[j].x+p[i].x)*(p[j].z-p[i].z);return Math.abs(s/2)}
 const C=h=>new THREE.Color(h);
+const PAPER=C('#f3f0e9'), PAPER2=C('#faf8f3');
 const STRAW=C('#b39a72'), DEAD=C('#7d6a52'), SEED=C('#5e4a38');
 
 /* ───────────── 장면 ───────────── */
@@ -554,8 +555,9 @@ function updateSeason(){
   const m=1+state.month;
   for(const k in meshes){
     const sp=SP[k],o=meshes[k],se=season(sp,m),g=se.grow;
-    o.fm.color.copy(se.fol);
-    if(o.head){o.head.material.color.copy(se.headC);o.head.material.emissive.copy(se.headC);o.head.material.userData.uCenter.value.copy(se.centerC)}
+    if(state.mono){o.fm.color.copy(PAPER);if(o.head){o.head.material.color.copy(PAPER2);o.head.material.emissive.setRGB(0,0,0);o.head.material.userData.uCenter.value.copy(PAPER2)}}
+    else{o.fm.color.copy(se.fol);
+    if(o.head){o.head.material.color.copy(se.headC);o.head.material.emissive.copy(se.headC);o.head.material.userData.uCenter.value.copy(se.centerC)}}
     const sxz=.5+.5*g;
     for(const b of o.bodies){
       b.list.forEach((p,i)=>{O.position.set(p.x,0,p.z);O.rotation.set(0,p.rot,0);O.scale.set(p.s*sxz,p.s*Math.max(g,.001),p.s*sxz);O.updateMatrix();b.mesh.setMatrixAt(i,O.matrix)});
@@ -588,9 +590,9 @@ const soilMat=new THREE.MeshStandardMaterial({color:0x2b231d,roughness:1}), edge
 function bedVisual(bed){
   const g=new THREE.Group();
   const sh=new THREE.Shape(bed.pts.map(p=>new THREE.Vector2(p.x,-p.z)));
-  const soil=new THREE.Mesh(new THREE.ShapeGeometry(sh),soilMat);
-  soil.rotation.x=-Math.PI/2; soil.position.y=.006; soil.receiveShadow=true; g.add(soil);
-  const lg=new THREE.BufferGeometry().setFromPoints(bed.pts.map(p=>new THREE.Vector3(p.x,.012,p.z)));
+  const soil=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:.035,bevelEnabled:false,curveSegments:2}),soilMat);
+  soil.rotation.x=-Math.PI/2; soil.position.y=0; soil.receiveShadow=soil.castShadow=true; g.add(soil);
+  const lg=new THREE.BufferGeometry().setFromPoints(bed.pts.map(p=>new THREE.Vector3(p.x,.037,p.z)));
   const line=new THREE.LineLoop(lg,edgeMat); g.add(line);
   g.userData.bed=bed; bed.vis=g; bedGroup.add(g);
 }
@@ -803,9 +805,9 @@ const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),pass1);const fsScene=new 
 const STYLES={
   crisp:{ko:'선명',desc:'어두운 스튜디오, 또렷한 3D',theme:'dark',post:null,sw:['#121418','#6f9a45','#f4e27c']},
   oil:{ko:'유화',desc:'붓결을 따라 두껍게 바른 물감',theme:'dark',post:'oil',sw:['#2b2620','#c86b98','#5e7a45']},
-  water:{ko:'수채화',desc:'종이에 번지는 투명한 물감',theme:'light',post:'water',sw:['#f6f2ea','#9fc3d6','#e3a3ac']},
-  pen:{ko:'펜 드로잉',desc:'건축 스케치 같은 선과 해칭',theme:'light',post:'pen',sw:['#f5f2ea','#2a2a30','#c9c2b1']},
-  paper:{ko:'종이 모형',desc:'파스텔 종이로 접은 모형',theme:'light',post:'paper',flat:true,sw:['#f3f1ec','#c9d8b8','#f0c9cf']},
+  water:{ko:'수채화',desc:'물에 번지고 고이는 투명한 물감',theme:'light',post:'water',grid:false,sw:['#f6f2ea','#9fc3d6','#e3a3ac']},
+  pen:{ko:'연필 드로잉',desc:'흔들리는 선과 손으로 그은 명암',theme:'light',post:'pen',grid:false,sw:['#f4f2ec','#6b6b70','#c8c6c0']},
+  paper:{ko:'종이 모형',desc:'흰 종이로 만든 건축 모형',theme:'light',post:'paper',flat:true,mono:true,grid:false,sw:['#d9d6cf','#f6f4ef','#ebe8e1']},
   scan:{ko:'점군 스캔',desc:'레이저로 스캔한 포인트 클라우드',theme:'dark',post:'scan',sw:['#000000','#66e0ff','#b9f6c4']},
   riso:{ko:'리소그래프',desc:'형광 잉크 망점 인쇄',theme:'light',post:'riso',sw:['#f5f0e4','#ff48b0','#3255a4']},
   dither:{ko:'1비트 디더링',desc:'고전 매킨토시 게임 화면',theme:'dark',post:'dither',sw:['#1b1d26','#d9e6ea','#1b1d26']},
@@ -813,10 +815,11 @@ const STYLES={
 const SCENE_COL={
   dark:{bg:0x121418,ground:0x17191e,g1:0x262a31,g2:0x23262c,g5:0x30353e,soil:0x2b231d,edge:0x4a3d32,draw:0xecebe6,exp:1.15},
   light:{bg:0xefebe3,ground:0xe9e5dc,g1:0xd6d1c5,g2:0xdcd7cc,g5:0xc8c1b0,soil:0xc2b394,edge:0x9a8b70,draw:0x23241f,exp:1.2},
+  paper:{bg:0xdedad2,ground:0xf2f0eb,g1:0xf2f0eb,g2:0xf2f0eb,g5:0xf2f0eb,soil:0xf7f5f1,edge:0xf7f5f1,draw:0x23241f,exp:1.0},
   scan:{bg:0x000000,ground:0x101114,g1:0x1d2025,g2:0x1a1c20,g5:0x24272d,soil:0x2a2520,edge:0x3a342c,draw:0x66e0ff,exp:1.2},
 };
 const COMMON=`
-uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform vec2 res; uniform float near; uniform float far; uniform float isOrtho; uniform float uTime;
+uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform sampler2D tPaint; uniform vec2 res; uniform float near; uniform float far; uniform float isOrtho; uniform float uTime;
 varying vec2 vUv;${NOISE}
 float ld(vec2 uv){float d=texture2D(tDepth,uv).x; return isOrtho>.5? near+d*(far-near) : near*far/(far-d*(far-near));}
 float isBg(vec2 uv){return step(.99999,texture2D(tDepth,uv).x);}
@@ -833,57 +836,111 @@ float lEdge(vec2 uv,vec2 px){
   return length(vec2(gx,gy));}
 `;
 const FRAG={
-water:`
+waterPre:`
 void main(){
   vec2 px=1./res,q=vUv*res;
-  vec2 w=(vec2(vn(q/28.),vn(q/28.+9.1))-.5)*px*6.;
-  vec3 c=texture2D(tDiffuse,vUv+w).rgb, b=vec3(0);
-  for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++)b+=texture2D(tDiffuse,vUv+w+vec2(float(i),float(j))*px*2.2).rgb;
-  b/=25.;
-  vec3 paper=vec3(.975,.962,.935)*(1.-(vn(q*.9)-.5)*.045);
-  vec3 wash=mix(c,b,.45); float wl=lum(wash); wash=mix(vec3(wl),wash,1.45)*1.05;
-  wash=floor(wash*7.+vn(q/14.)*.8)/7.*.45+wash*.55;            // 물 얼룩처럼 층이 진 색면
-  float edge=clamp(length(c-b)*3.2,0.,1.);
-  vec3 col=mix(paper,wash,.93);
-  float gran=vn(q*.5)*.6+vn(q*1.4)*.4;
-  col*=1.-(1.-col)*(gran-.5)*.55;                               // 안료 입자감
-  col*=1.-edge*.32;                                              // 가장자리에 고이는 물감
-  col=mix(col,paper,isBg(vUv+w));
+  vec2 w=(vec2(vn(q/40.),vn(q/40.+9.1))-.5)*px*7.;
+  vec3 m0=vec3(0),m1=vec3(0),m2=vec3(0),m3=vec3(0),s0=vec3(0),s1=vec3(0),s2=vec3(0),s3=vec3(0),c;
+  for(int j=0;j<=3;j++)for(int i=0;i<=3;i++){
+    vec2 o=vec2(float(i),float(j))*px*1.1;
+    c=texture2D(tDiffuse,vUv+w+vec2(-o.x,-o.y)).rgb;m0+=c;s0+=c*c;
+    c=texture2D(tDiffuse,vUv+w+vec2( o.x,-o.y)).rgb;m1+=c;s1+=c*c;
+    c=texture2D(tDiffuse,vUv+w+vec2( o.x, o.y)).rgb;m2+=c;s2+=c*c;
+    c=texture2D(tDiffuse,vUv+w+vec2(-o.x, o.y)).rgb;m3+=c;s3+=c*c;
+  }
+  vec3 col=m0/16.,mm,v;float best=1e9,sg;
+  mm=m0/16.;v=abs(s0/16.-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
+  mm=m1/16.;v=abs(s1/16.-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
+  mm=m2/16.;v=abs(s2/16.-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
+  mm=m3/16.;v=abs(s3/16.-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
+  float bg=isBg(vUv+w);
+  gl_FragColor=vec4(col,1.-bg);
+}`,
+water:`
+vec3 P(vec2 uv){return texture2D(tPaint,uv).rgb;}
+void main(){
+  vec2 px=1./res,q=vUv*res;
+  // 물의 흐름: 큰 소용돌이 + 잔물결로 물감이 밀려 번진다
+  vec2 flow=(vec2(vn(q/70.),vn(q/70.+11.))-.5)*px*9.+(vec2(vn(q/18.),vn(q/18.+3.))-.5)*px*3.5;
+  vec2 uv=vUv+flow;
+  vec3 c=vec3(0);float a=0.;
+  for(int k=0;k<7;k++){float an=float(k)*2.39996+vn(q/30.)*6.;vec2 o=vec2(cos(an),sin(an))*px*(1.+float(k)*.7);
+    vec4 t=texture2D(tPaint,uv+o);c+=t.rgb;a+=t.a;}
+  c/=7.;a/=7.;
+  // 넓게 번진 바탕색과의 차이 = 물이 마르며 가장자리에 고인 자국
+  vec3 wide=vec3(0);for(int k=0;k<8;k++){float an=float(k)*.785+.3;wide+=P(uv+vec2(cos(an),sin(an))*px*11.);}wide/=8.;
+  float pool=smoothstep(.015,.11,length(c-wide));
+  vec3 paper=vec3(.97,.955,.925);
+  float ph=vn(q*.22)*.55+vn(q*.7)*.3+vn(q*1.9)*.15;               // 냉압지 요철
+  paper*=.97+.05*ph;
+  float l=lum(c); vec3 wash=mix(vec3(l),c,1.75)*1.18;
+  float dens=.7+.3*vn(q/55.+2.)+.2*vn(q/14.);                   // 물감 농도 얼룩
+  vec3 col=mix(paper,wash,clamp(dens,0.,1.1)*a);
+  col=mix(col,col*col/paper,pool*.55*a);                           // 테두리에 진하게 고임
+  float gran=vn(q*.85)*vn(q*2.3);
+  col*=1.-(1.-lum(col))*(gran-.2)*.6*a;                             // 안료 입자
+  col=mix(col,col*.86,(1.-ph)*(1.-lum(col))*.6);                    // 종이 골에 고인 물감
+  float dry=step(.78,vn(q*.3+vn(q/20.)*3.))*smoothstep(.55,.8,l);   // 마른 붓 자국에 비치는 종이
+  col=mix(col,paper,dry*.7*a);
+  float sk=smoothstep(.12,.3,dEdge(vUv+flow*.3,px));                 // 연필 밑그림
+  col=mix(col,col*.72,sk*.22);
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
 }`,
 pen:`
-float hl(vec2 p,float per,float th){return 1.-smoothstep(th*.5,th,abs(fract(p.x/per)-.5)*per);}
+float stroke(vec2 q,float ang,float sp,float len,float t,float seed){
+  vec2 cs=vec2(cos(ang),sin(ang));float s=dot(q,cs),r=dot(q,vec2(-cs.y,cs.x));
+  float row=floor(r/sp),fr=fract(r/sp);
+  float off=hash(vec2(row,seed))*len,sg=floor((s+off)/len),fs=fract((s+off)/len);
+  float h1=hash(vec2(row,sg+seed*3.)),h2=hash(vec2(sg,row+seed*7.));
+  fr+=(h2-.5)*.35+(fs-.5)*(h1-.5)*.5;                                 // 손으로 그어 살짝 기운 획
+  float body=1.-smoothstep(.06,.2,abs(fr-.5));
+  float present=step(h1,t*1.3-.05);
+  float taper=smoothstep(0.,.18,fs)*smoothstep(1.,.75,fs);
+  return body*present*taper*(.55+.45*h2);}
 void main(){
-  vec2 px=1./res,q=vUv*res,p=gl_FragCoord.xy;
-  vec2 w=(vec2(vn(q/18.),vn(q/18.+5.))-.5)*px*2.4;
-  vec3 c=texture2D(tDiffuse,vUv+w).rgb; float l=clamp(lum(c)*1.9,0.,1.);
-  vec3 paper=vec3(.968,.958,.935)*(1.-(vn(q*1.2)-.5)*.03);
-  vec3 ink=vec3(.03,.024,.02);
-  float line=smoothstep(.14,.32,dEdge(vUv+w,px))*.85+smoothstep(.35,.6,lEdge(vUv+w,px))*.25;
-  float pr=res.x/1400.; float per=max(4.,5.*pr);
-  float h=0.;
-  if(l<.42) h+=hl(vec2(p.x+p.y,0),per,1.2)*smoothstep(.42,.3,l);
-  if(l<.24) h+=hl(vec2(p.x-p.y,0),per,1.2)*smoothstep(.24,.15,l);
-  if(l<.1)  h+=hl(vec2(p.x+p.y*.3,0),per*.8,1.1);
-  h*=(.75+.25*vn(q*.15))*.7;
-  vec3 cc=c*1.7; float cl=lum(cc); cc=mix(vec3(cl),cc,1.4);
-  vec3 col=mix(paper,cc,.42);                     // 옅은 담채
-  col=mix(col,ink,clamp(h,0.,1.)*.62);
-  col=mix(col,ink,clamp(line,0.,1.)*.85);
-  col=mix(col,paper,isBg(vUv)*(1.-clamp(line,0.,1.)));
+  vec2 px=1./res,q=vUv*res;float k=res.x/1400.;vec2 qs=q/max(k,1.);
+  vec3 c=texture2D(tDiffuse,vUv).rgb;float l=clamp(lum(c)*2.1,0.,1.);
+  float t=smoothstep(.3,1.,1.-l);                                        // 어두움
+  vec3 paper=vec3(.958,.952,.94);
+  float tooth=vn(q*1.35)*.5+vn(q*3.3)*.5;
+  paper*=.985+.03*tooth;
+  vec3 graph=vec3(.055,.055,.065);
+  // 연필 외곽선: 두 번 겹쳐 그은 흔들리는 선, 힘 조절, 중간중간 끊김
+  vec2 j1=(vec2(vn(q/7.),vn(q/7.+5.))-.5)*px*3.2, j2=(vec2(vn(q/11.+2.),vn(q/11.+8.))-.5)*px*4.;
+  float press=.5+.5*vn(q/26.);
+  float e1=smoothstep(.13,.3,dEdge(vUv+j1,px))*step(.22,vn(q/6.));
+  float e2=smoothstep(.16,.36,dEdge(vUv+j2,px*1.4))*.55;
+  float line=max(e1,e2)*press;
+  // 명암: 짧게 끊어 그은 해칭을 어두운 만큼 겹친다
+  float h=stroke(qs,-1.0,3.1,20.,t,1.)
+         +stroke(qs,.42,3.5,16.,t-.32,2.)*.9
+         +stroke(qs,-.18,2.7,12.,t-.6,3.)*.85;
+  float smudge=t*.18*(.6+.4*vn(q/40.));                                 // 문질러 번진 흑연
+  float mark=clamp(h*.62+line+smudge,0.,1.);
+  float g=smoothstep(.3,.75,tooth+(press-.5)*.35);                      // 종이 결에 걸린 흑연 입자
+  mark*=.5+.5*g;
+  vec3 col=mix(paper,graph,mark*.82);
+  col=mix(col,paper,isBg(vUv)*(1.-line));
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
 }`,
 paper:`
 void main(){
-  vec2 px=1./res,q=vUv*res;
-  vec3 c=texture2D(tDiffuse,vUv).rgb; float l=lum(c);
-  vec3 past=mix(vec3(l)*.8+.25,c*1.35+.1,.72);
-  past=mix(past,floor(past*5.)/5.+.1,.35);
-  float e=smoothstep(.05,.16,dEdge(vUv,px));
-  vec3 col=mix(past,past*.6,e*.75);
-  col*=1.+(vn(q*vec2(.15,1.8))-.5)*.05+(vn(q*1.6)-.5)*.03;      // 종이 섬유
+  vec2 px=1./res,q=vUv*res;float k=max(1.,res.x/1400.);
+  vec3 c=texture2D(tDiffuse,vUv).rgb;float l=lum(c);
+  vec3 tone=vec3(.985,.975,.955)*pow(clamp(l*1.05,0.,1.2),.92);        // 한 가지 종이색, 빛과 그림자만
+  float d=ld(vUv),dmin=d,dmax=d;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){float z=ld(vUv+vec2(float(i),float(j))*px*k);dmin=min(dmin,z);dmax=max(dmax,z);}
+  float front=smoothstep(.02,.06,(dmax-d)/d), back=smoothstep(.02,.06,(d-dmin)/d);
+  // 접촉 그림자 (가까운 링 샘플 중 더 가까운 면이 많을수록 어둡게)
+  float occ=0.;for(int k2=0;k2<12;k2++){float an=float(k2)*.5236;vec2 o=vec2(cos(an),sin(an))*px*k*(4.+float(k2%3)*3.);
+    float z=ld(vUv+o);occ+=smoothstep(.0,.04,(d-z)/d)*(1.-smoothstep(.15,.6,(d-z)/d));}
+  occ/=12.;
+  vec3 col=tone*(1.-occ*.42);
+  col=mix(col,min(col*1.08+.03,vec3(1.)),front*.75);                  // 종이 단면이 빛을 받음
+  col=mix(col,col*.62,back*.55);                                       // 뒤쪽 면에 생기는 가는 그림자 선
+  col*=1.+(vn(q*vec2(.12,1.7))-.5)*.035+(vn(q*1.7)-.5)*.025;           // 종이 섬유
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
 }`,
@@ -945,9 +1002,10 @@ void main(){
   #include <colorspace_fragment>
 }`,
 };
+const rtW=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});
 const postMats={};
 for(const k in FRAG) postMats[k]=new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:COMMON+FRAG[k],
-  uniforms:{tDiffuse:{value:rt.texture},tDepth:{value:rt.depthTexture},res:{value:new THREE.Vector2(1,1)},near:{value:.1},far:{value:300},isOrtho:{value:0},uTime:U.uTime}});
+  uniforms:{tDiffuse:{value:rt.texture},tDepth:{value:rt.depthTexture},tPaint:{value:rtW.texture},res:{value:new THREE.Vector2(1,1)},near:{value:.1},far:{value:300},isOrtho:{value:0},uTime:U.uTime}});
 
 function sizeRender(){
   const post=STYLES[state.style].post;
@@ -956,6 +1014,7 @@ function sizeRender(){
   const w=Math.round(innerWidth*pr),h=Math.round(innerHeight*pr);rt.setSize(w,h);rtP.setSize(w,h);
   pass1.uniforms.res.value.set(w,h);pass2.uniforms.res.value.set(w,h);pass2.uniforms.brush.value=Math.max(.8,pr*.85);
   for(const k in postMats)postMats[k].uniforms.res.value.set(w,h);
+  rtW.setSize(Math.round(w/2),Math.round(h/2));postMats.waterPre.uniforms.res.value.set(Math.round(w/2),Math.round(h/2));
 }
 function renderFrame(){
   const post=STYLES[state.style].post;
@@ -966,12 +1025,16 @@ function renderFrame(){
   if(post==='oil'){
     quad.material=pass1;renderer.setRenderTarget(rtP);renderer.render(fsScene,fsCam);
     quad.material=pass2;renderer.setRenderTarget(null);renderer.render(fsScene,fsCam);
-  }else{quad.material=postMats[post];renderer.setRenderTarget(null);renderer.render(fsScene,fsCam)}
+  }else{if(post==='water'){quad.material=postMats.waterPre;renderer.setRenderTarget(rtW);renderer.render(fsScene,fsCam)}
+    quad.material=postMats[post];renderer.setRenderTarget(null);renderer.render(fsScene,fsCam)}
 }
 function setStyle(k){
   if(!STYLES[k])k='crisp';
   const prevFlat=STYLES[state.style]?.flat; state.style=k; const st=STYLES[k];
-  const sc=SCENE_COL[k==='scan'?'scan':st.theme];
+  const sc=SCENE_COL[k==='scan'?'scan':k==='paper'?'paper':st.theme];
+  grid.visible=grid5.visible=st.grid!==false;
+  renderer.toneMapping=st.mono?THREE.NeutralToneMapping:THREE.ACESFilmicToneMapping;
+  const monoChanged=!!state.mono!==!!st.mono; state.mono=!!st.mono;
   scene.background.setHex(sc.bg); scene.fog.color.setHex(sc.bg);
   ground.material.color.setHex(sc.ground);
   grid.material.color?.setHex(sc.g1); grid.material.vertexColors=false; grid.material.color=new THREE.Color(sc.g1); grid.material.needsUpdate=true;
@@ -981,7 +1044,8 @@ function setStyle(k){
   document.body.classList.toggle('light',st.theme==='light');
   $('#styleName').textContent=st.ko;
   $$('.sopt').forEach(b=>b.classList.toggle('on',b.dataset.style===k));
-  state.flat=!!st.flat; if(!!prevFlat!==!!st.flat) rebuild();
+  state.flat=!!st.flat; if(!!prevFlat!==!!st.flat) rebuild(); else if(monoChanged) updateSeason();
+  if(st.mono){sun.intensity=3.4;sun.shadow.radius=4}else{sun.intensity=3.0;sun.shadow.radius=1}
   sizeRender();
 }
 
