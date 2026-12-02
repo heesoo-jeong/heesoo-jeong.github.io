@@ -145,49 +145,59 @@ import * as THREE from 'three';
 import { OrbitControls } from './lib/OrbitControls.js';
 
 /* ───────────── 식물 데이터 ─────────────
-   type: grass(풀 형태) | clump(덤불 형태)
-   head: plume 이삭 · daisy 데이지 · spike 수상꽃 · globe 구형 · umbel 산방꽃 · none
-   h: 개화기 높이(m), bloom: [시작월, 끝월] */
+   type  grass 풀 / clump 여러해살이
+   head  plume 이삭 · daisy 데이지 · spike 수상꽃 · globe 구형 · umbel 산방꽃 · none
+   형태  stems 줄기 수 · tilt 줄기 기울기 · branch 분지 확률 · depth 분지 단계 · bAng 분지 각
+        ll/lw 줄기잎 길이·폭 · basal/bl/bw 뿌리잎 · arch 휘어짐 · wob 구불거림 */
 const SP = {
-  eoksae:   {ko:'억새', la:'Miscanthus sinensis', type:'grass', head:'plume', h:1.6, w:.75, bloom:[9,10], fl:'#e6dcc6', leaf:'#76875a', fall:'#c9a56e', heads:5},
-  sukeuryeong:{brush:true,ko:'수크령', la:'Pennisetum alopecuroides', type:'grass', head:'plume', h:.75, w:.55, bloom:[8,10], fl:'#b59a8a', leaf:'#7f9160', fall:'#c7aa75', heads:6},
-  molinia:  {ko:'몰리니아', la:'Molinia caerulea', type:'grass', head:'plume', h:1.1, w:.45, bloom:[8,9], fl:'#9b8a6a', leaf:'#6f8556', fall:'#d4a85c', heads:7, thin:true},
-  saechoo:  {ko:'사초', la:'Carex', type:'grass', head:'none', h:.35, w:.4, bloom:[5,5], fl:'#8a8a5f', leaf:'#8c9a5c', fall:'#a5965e', heads:0, ever:true},
-  stipa:    {ko:'나래새', la:'Stipa tenuissima', type:'grass', head:'plume', h:.55, w:.4, bloom:[6,8], fl:'#e8dcb0', leaf:'#a9b276', fall:'#dccb94', heads:8, thin:true},
-  echinacea:{petals:14,droop:.55,cc:'#9a4a18',cone:1.6,hsz:1.15,ko:'에키네시아', la:'Echinacea purpurea', type:'clump', head:'daisy', h:.9, w:.45, bloom:[7,8], fl:'#c86b98', leaf:'#5e7a45', heads:4},
-  rudbeckia:{petals:13,droop:.22,cc:'#2a1a10',cone:1.2,ko:'루드베키아', la:'Rudbeckia fulgida', type:'clump', head:'daisy', h:.7, w:.45, bloom:[7,9], fl:'#e9b62c', leaf:'#5a7542', heads:6},
-  helenium: {petals:12,droop:.5,cc:'#5b3416',cone:1.5,hsz:.85,ko:'헬레니움', la:'Helenium', type:'clump', head:'daisy', h:1.0, w:.45, bloom:[8,9], fl:'#d0642c', leaf:'#5e7745', heads:6},
-  gujeolcho:{petals:17,droop:-.05,cc:'#e9c23c',cone:.6,ko:'구절초', la:'Chrysanthemum zawadskii', type:'clump', head:'daisy', h:.5, w:.4, bloom:[9,10], fl:'#f4efe6', leaf:'#6c8450', heads:7},
-  ssukbu:   {petals:20,droop:0,cc:'#e8c444',cone:.6,hsz:.62,ko:'쑥부쟁이', la:'Aster yomena', type:'clump', head:'daisy', h:.8, w:.45, bloom:[9,10], fl:'#a99ad0', leaf:'#5f7a4a', heads:8, small:true},
-  sangguk:  {petals:10,droop:0,cc:'#d9a91f',cone:.9,hsz:.42,ko:'산국', la:'Chrysanthemum boreale', type:'clump', head:'daisy', h:.9, w:.45, bloom:[10,10], fl:'#f0cf3e', leaf:'#617c47', heads:10, small:true},
-  salvia:   {ko:'살비아 네모로사', la:'Salvia nemorosa', type:'clump', head:'spike', h:.55, w:.4, bloom:[5,7], fl:'#5b4aa0', leaf:'#5b7748', heads:7},
-  agastache:{ko:'아가스타케', la:'Agastache', type:'clump', head:'spike', h:.9, w:.4, bloom:[7,9], fl:'#7d6bb8', leaf:'#62804c', heads:6},
-  veronicastrum:{hsz:1.25,ko:'냉초', la:'Veronicastrum', type:'clump', head:'spike', h:1.5, w:.45, bloom:[7,8], fl:'#d9d2ea', leaf:'#4f6d3f', heads:6, tall:true},
-  liatris:  {hsz:1.3,ko:'리아트리스', la:'Liatris spicata', type:'clump', head:'spike', h:.8, w:.3, bloom:[7,8], fl:'#a2479a', leaf:'#5d7a45', heads:4, tall:true},
-  perovskia:{hsz:.9,airy:true,ko:'러시안 세이지', la:'Perovskia', type:'clump', head:'spike', h:1.0, w:.5, bloom:[7,9], fl:'#9aa6d6', leaf:'#a0ad9a', heads:9, thin:true},
-  kkotbeom: {ko:'꽃범의꼬리', la:'Physostegia', type:'clump', head:'spike', h:.8, w:.4, bloom:[8,9], fl:'#e0a6c0', leaf:'#5c7a46', heads:5},
-  eryngium: {hsz:.7,ko:'에린지움', la:'Eryngium planum', type:'clump', head:'globe', h:.8, w:.4, bloom:[7,8], fl:'#7f9bc6', leaf:'#7b8f86', heads:9, small:true},
-  jeolgut:  {hsz:1.15,ko:'절굿대', la:'Echinops setifer', type:'clump', head:'globe', h:1.1, w:.45, bloom:[7,8], fl:'#6f86c4', leaf:'#6f826a', heads:4},
-  allium:   {ko:'알리움', la:'Allium', type:'clump', head:'globe', h:.8, w:.25, bloom:[5,6], fl:'#9a5fb5', leaf:'#78905a', heads:1, big:true},
-  achillea: {ko:'톱풀', la:'Achillea', type:'clump', head:'umbel', h:.7, w:.4, bloom:[6,8], fl:'#e5c45a', leaf:'#7a8d5f', heads:5},
-  achilleaP:{ko:'분홍 톱풀', la:'Achillea millefolium', type:'clump', head:'umbel', h:.6, w:.4, bloom:[6,8], fl:'#e3a3ac', leaf:'#76895c', heads:5},
-  sedum:    {ko:'꿩의비름', la:'Hylotelephium', type:'clump', head:'umbel', h:.5, w:.4, bloom:[8,10], fl:'#c7838c', leaf:'#8aa07c', heads:4},
-  verbena:  {hsz:.55,ko:'버베나', la:'Verbena bonariensis', type:'clump', head:'umbel', h:1.4, w:.3, bloom:[7,10], fl:'#8a56b0', leaf:'#5b7744', heads:5, thin:true, small:true, tall:true},
-  stachys:  {hsz:.7,ko:'램스이어', la:"Stachys byzantina", type:'clump', head:'spike', h:.35, w:.45, bloom:[6,6], fl:'#b9a2c4', leaf:'#bfc4b4', heads:3, ever:true},
-  sanguisorba:{hsz:.5,ko:'오이풀', la:'Sanguisorba', type:'clump', head:'spike', h:1.2, w:.4, bloom:[8,9], fl:'#7d2c3c', leaf:'#5a7646', heads:9, small:true, thin:true},
+  eoksae:   {ko:'억새', la:'Miscanthus sinensis', type:'grass', head:'plume', h:1.6, w:.9, bloom:[9,10], fl:'#e6dcc6', leaf:'#76875a', fall:'#c9a56e', blades:46, bl:1.15, bw:.03, stems:[4,8], tilt:.35, arch:.25},
+  sukeuryeong:{ko:'수크령', la:'Pennisetum alopecuroides', type:'grass', head:'plume', brush:true, h:.75, w:.75, bloom:[8,10], fl:'#b59a8a', leaf:'#7f9160', fall:'#c7aa75', blades:52, bl:.7, bw:.016, stems:[9,15], tilt:.75, arch:.55},
+  molinia:  {ko:'몰리니아', la:'Molinia caerulea', type:'grass', head:'plume', h:1.1, w:.55, bloom:[8,9], fl:'#9b8a6a', leaf:'#6f8556', fall:'#d4a85c', blades:34, bl:.55, bw:.014, stems:[8,14], tilt:.32, arch:.1, thinPlume:true},
+  saechoo:  {ko:'사초', la:'Carex', type:'grass', head:'none', h:.35, w:.5, bloom:[5,5], fl:'#8a8a5f', leaf:'#8c9a5c', fall:'#a5965e', blades:44, bl:.45, bw:.011, stems:[0,0], ever:true},
+  stipa:    {ko:'나래새', la:'Stipa tenuissima', type:'grass', head:'plume', h:.55, w:.55, bloom:[6,8], fl:'#e8dcb0', leaf:'#a9b276', fall:'#dccb94', blades:64, bl:.5, bw:.006, stems:[10,18], tilt:.55, arch:.6, thinPlume:true},
+  echinacea:{ko:'에키네시아', la:'Echinacea purpurea', type:'clump', head:'daisy', petals:14, droop:.55, cc:'#9a4a18', cone:1.6, hsz:1.15, h:.9, w:.5, bloom:[7,8], fl:'#c86b98', leaf:'#5e7a45', stems:[3,6], tilt:.3, branch:.25, bAng:.5, ll:.12, lw:.035, basal:8, bl:.2, bw:.06},
+  rudbeckia:{ko:'루드베키아', la:'Rudbeckia fulgida', type:'clump', head:'daisy', petals:13, droop:.22, cc:'#2a1a10', cone:1.2, h:.7, w:.5, bloom:[7,9], fl:'#e9b62c', leaf:'#5a7542', stems:[4,7], tilt:.38, branch:.4, depth:2, bAng:.6, ll:.09, lw:.03, basal:8, bl:.16, bw:.06},
+  helenium: {ko:'헬레니움', la:'Helenium', type:'clump', head:'daisy', petals:12, droop:.5, cc:'#5b3416', cone:1.5, hsz:.85, h:1.0, w:.5, bloom:[8,9], fl:'#d0642c', leaf:'#5e7745', stems:[3,5], tilt:.25, branch:.55, depth:2, bAng:.55, ll:.1, lw:.018},
+  gujeolcho:{ko:'구절초', la:'Chrysanthemum zawadskii', type:'clump', head:'daisy', petals:17, droop:-.05, cc:'#e9c23c', cone:.6, h:.5, w:.45, bloom:[9,10], fl:'#f4efe6', leaf:'#6c8450', stems:[5,9], tilt:.55, branch:.3, ll:.06, lw:.03, wob:.18},
+  ssukbu:   {ko:'쑥부쟁이', la:'Aster yomena', type:'clump', head:'daisy', petals:20, droop:0, cc:'#e8c444', cone:.6, hsz:.62, h:.8, w:.55, bloom:[9,10], fl:'#a99ad0', leaf:'#5f7a4a', stems:[3,6], tilt:.3, branch:.7, depth:2, bAng:.6, ll:.08, lw:.015},
+  bulgaemi: {ko:'벌개미취', la:'Aster koraiensis', type:'clump', head:'daisy', petals:18, droop:.05, cc:'#e6c040', cone:.6, hsz:.8, h:.6, w:.5, bloom:[7,9], fl:'#b7a6dc', leaf:'#5f7d4a', stems:[3,6], tilt:.35, branch:.5, depth:2, bAng:.55, ll:.1, lw:.02, basal:8, bl:.2, bw:.04},
+  sangguk:  {ko:'산국', la:'Chrysanthemum boreale', type:'clump', head:'daisy', petals:10, droop:0, cc:'#d9a91f', cone:.9, hsz:.42, h:.9, w:.55, bloom:[10,10], fl:'#f0cf3e', leaf:'#617c47', stems:[3,6], tilt:.42, branch:.75, depth:2, bAng:.7, ll:.06, lw:.03},
+  geumgye:  {ko:'금계국', la:'Coreopsis', type:'clump', head:'daisy', petals:10, droop:.1, cc:'#b4701a', cone:.7, hsz:.85, h:.6, w:.45, bloom:[6,7], fl:'#f2c230', leaf:'#66833f', stems:[4,8], tilt:.45, branch:.5, depth:2, bAng:.5, ll:.07, lw:.01},
+  salvia:   {ko:'살비아 네모로사', la:'Salvia nemorosa', type:'clump', head:'spike', h:.55, w:.45, bloom:[5,7], fl:'#5b4aa0', leaf:'#5b7748', stems:[8,14], tilt:.38, branch:.15, bAng:.35, ll:.07, lw:.03},
+  agastache:{ko:'아가스타케', la:'Agastache', type:'clump', head:'spike', h:.9, w:.45, bloom:[7,9], fl:'#7d6bb8', leaf:'#62804c', stems:[4,7], tilt:.22, branch:.35, bAng:.4, ll:.07, lw:.035},
+  veronicastrum:{ko:'냉초', la:'Veronicastrum', type:'clump', head:'spike', hsz:1.25, h:1.5, w:.5, bloom:[7,8], fl:'#d9d2ea', leaf:'#4f6d3f', stems:[2,4], tilt:.12, branch:0, whorl:true, ll:.12, lw:.025},
+  kkori:    {ko:'꼬리풀', la:'Pseudolysimachion', type:'clump', head:'spike', h:.6, w:.45, bloom:[7,8], fl:'#5866b8', leaf:'#5e7b48', stems:[4,7], tilt:.32, branch:.3, bAng:.4, ll:.07, lw:.022},
+  liatris:  {ko:'리아트리스', la:'Liatris spicata', type:'clump', head:'spike', hsz:1.3, h:.8, w:.35, bloom:[7,8], fl:'#a2479a', leaf:'#5d7a45', stems:[3,6], tilt:.16, branch:0, ll:.1, lw:.007, basal:14, bl:.3, bw:.012},
+  lythrum:  {ko:'부처꽃', la:'Lythrum anceps', type:'clump', head:'spike', h:1.0, w:.5, bloom:[7,8], fl:'#b3367f', leaf:'#5a7744', stems:[4,8], tilt:.25, branch:.45, bAng:.35, ll:.07, lw:.015},
+  perovskia:{ko:'러시안 세이지', la:'Perovskia', type:'clump', head:'spike', hsz:.9, airy:true, h:1.0, w:.7, bloom:[7,9], fl:'#9aa6d6', leaf:'#a0ad9a', stems:[8,14], tilt:.5, branch:.6, depth:2, bAng:.5, ll:.04, lw:.015},
+  kkotbeom: {ko:'꽃범의꼬리', la:'Physostegia', type:'clump', head:'spike', h:.8, w:.45, bloom:[8,9], fl:'#e0a6c0', leaf:'#5c7a46', stems:[3,6], tilt:.16, branch:.1, ll:.08, lw:.02},
+  eryngium: {ko:'에린지움', la:'Eryngium planum', type:'clump', head:'globe', hsz:.7, h:.8, w:.5, bloom:[7,8], fl:'#7f9bc6', leaf:'#7b8f86', stems:[2,4], tilt:.25, branch:.8, depth:2, bAng:.7, ll:.05, lw:.02, basal:6, bl:.15, bw:.07},
+  jeolgut:  {ko:'절굿대', la:'Echinops setifer', type:'clump', head:'globe', hsz:1.15, h:1.1, w:.5, bloom:[7,8], fl:'#6f86c4', leaf:'#6f826a', stems:[1,3], tilt:.15, branch:.35, bAng:.5, ll:.14, lw:.05},
+  allium:   {ko:'알리움', la:'Allium', type:'clump', head:'globe', big:true, h:.8, w:.3, bloom:[5,6], fl:'#9a5fb5', leaf:'#78905a', stems:[1,1], tilt:.08, branch:0, ll:0, basal:5, bl:.3, bw:.03},
+  achillea: {ko:'톱풀', la:'Achillea', type:'clump', head:'umbel', h:.7, w:.45, bloom:[6,8], fl:'#e5c45a', leaf:'#7a8d5f', stems:[3,6], tilt:.25, branch:.25, bAng:.3, ll:.07, lw:.015},
+  achilleaP:{ko:'분홍 톱풀', la:'Achillea millefolium', type:'clump', head:'umbel', h:.6, w:.45, bloom:[6,8], fl:'#e3a3ac', leaf:'#76895c', stems:[3,6], tilt:.3, branch:.25, bAng:.3, ll:.07, lw:.015},
+  sedum:    {ko:'꿩의비름', la:'Hylotelephium', type:'clump', head:'umbel', h:.5, w:.45, bloom:[8,10], fl:'#c7838c', leaf:'#8aa07c', stems:[5,9], tilt:.5, branch:0, ll:.06, lw:.04, arch:.1},
+  gilincho: {ko:'기린초', la:'Phedimus kamtschaticus', type:'clump', head:'umbel', hsz:.7, h:.3, w:.4, bloom:[6,7], fl:'#e7c23a', leaf:'#6f8a4c', stems:[6,10], tilt:.6, branch:0, ll:.04, lw:.025, arch:.15},
+  verbena:  {ko:'버베나', la:'Verbena bonariensis', type:'clump', head:'umbel', hsz:.55, h:1.4, w:.45, bloom:[7,10], fl:'#8a56b0', leaf:'#5b7744', stems:[2,3], tilt:.15, branch:.7, depth:2, bAng:.55, ll:.05, lw:.012, basal:4},
+  cheungkkot:{ko:'층꽃나무', la:'Caryopteris incana', type:'clump', head:'umbel', hsz:.6, h:.7, w:.55, bloom:[8,9], fl:'#6f7fc4', leaf:'#7d9070', stems:[6,10], tilt:.45, branch:.3, bAng:.45, ll:.05, lw:.02},
+  stachys:  {ko:'램스이어', la:'Stachys byzantina', type:'clump', head:'spike', hsz:.7, h:.35, w:.5, bloom:[6,6], fl:'#b9a2c4', leaf:'#bfc4b4', ever:true, stems:[2,4], tilt:.2, branch:0, ll:.05, lw:.03, basal:14, bl:.16, bw:.07},
+  sanguisorba:{ko:'오이풀', la:'Sanguisorba', type:'clump', head:'spike', hsz:.5, h:1.2, w:.5, bloom:[8,9], fl:'#7d2c3c', leaf:'#5a7646', stems:[2,4], tilt:.2, branch:.6, depth:2, bAng:.55, ll:.06, lw:.03, basal:6, bl:.25, bw:.06},
 };
 
 /* ───────────── 구성(믹스) ───────────── */
 const COMPS = [
-  {id:'meadow', ko:'억새 들판', mix:{eoksae:5, molinia:3, sukeuryeong:2, ssukbu:2, gujeolcho:1.5, sanguisorba:1}},
-  {id:'blue', ko:'푸른 여름 화단', mix:{salvia:3, agastache:3, eryngium:2, jeolgut:1.5, perovskia:2, stipa:3, achillea:1}},
-  {id:'autumn', ko:'늦가을 들국화', mix:{gujeolcho:3, ssukbu:3, sangguk:2.5, eoksae:2, sukeuryeong:2, sedum:1.5}},
-  {id:'silver', ko:'은빛 건조 경사', mix:{perovskia:3, stachys:3, eryngium:2, stipa:4, achillea:1.5, allium:1}},
-  {id:'sunset', ko:'따뜻한 노을빛', mix:{rudbeckia:3, helenium:2.5, achillea:2, sukeuryeong:3, sanguisorba:1.2, molinia:1.5}},
-  {id:'pastel', ko:'파스텔 정원', mix:{achilleaP:3, kkotbeom:2, veronicastrum:1.5, gujeolcho:1.5, stipa:3, allium:1.2, salvia:1.5}},
-  {id:'prairie', ko:'자줏빛 프레리', mix:{echinacea:3, liatris:2.5, verbena:2, molinia:3, veronicastrum:1.5, agastache:1.5}},
-  {id:'edge', ko:'집 앞 사계절 화단', mix:{saechoo:3, salvia:2, sedum:2, allium:1.2, rudbeckia:1.5, sukeuryeong:2, stachys:1.5}},
+  {id:'meadow', ko:'억새 들판', mix:{eoksae:5, molinia:3, sukeuryeong:2, ssukbu:2, gujeolcho:1.5, sanguisorba:1, bulgaemi:1.2}},
+  {id:'blue', ko:'푸른 여름 화단', mix:{salvia:3, agastache:2.5, eryngium:2, jeolgut:1.2, perovskia:2, stipa:3, achillea:1, kkori:2}},
+  {id:'autumn', ko:'늦가을 들국화', mix:{gujeolcho:3, ssukbu:3, sangguk:2.5, eoksae:2, sukeuryeong:2, sedum:1.5, cheungkkot:1.5}},
+  {id:'silver', ko:'은빛 건조 경사', mix:{perovskia:3, stachys:3, eryngium:2, stipa:4, achillea:1.5, allium:1, gilincho:1.5}},
+  {id:'sunset', ko:'따뜻한 노을빛', mix:{rudbeckia:3, helenium:2.5, achillea:2, sukeuryeong:3, sanguisorba:1.2, molinia:1.5, geumgye:1.5}},
+  {id:'pastel', ko:'파스텔 정원', mix:{achilleaP:3, kkotbeom:2, veronicastrum:1.5, gujeolcho:1.5, stipa:3, allium:1.2, salvia:1.5, bulgaemi:1.5}},
+  {id:'prairie', ko:'자줏빛 프레리', mix:{echinacea:3, liatris:2, verbena:2, molinia:3, veronicastrum:1.3, agastache:1.5, lythrum:1.5}},
+  {id:'edge', ko:'집 앞 사계절 화단', mix:{saechoo:3, salvia:2, sedum:2, allium:1.2, rudbeckia:1.5, sukeuryeong:2, stachys:1.5, gilincho:1.5}},
+  {id:'wild', ko:'한국 들꽃 언덕', mix:{bulgaemi:2.5, kkori:2, lythrum:2, gujeolcho:2, sangguk:1.5, gilincho:1.5, sukeuryeong:2.5, eoksae:1.5, cheungkkot:1.2}},
+  {id:'all', ko:'모든 식물 섞기', mix:null},
 ];
+const ALLMIX={}; for(const k in SP) ALLMIX[k]=SP[k].type==='grass'?1.6:1; COMPS.find(c=>c.id==='all').mix=ALLMIX;
 
 /* ───────────── 유틸 ───────────── */
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
@@ -301,14 +311,6 @@ function blade(len,w,bend,segs=4,s0=.68,s1=1.12){
 }
 const orient=(g,elev,az,y=0)=>g.applyMatrix4(M4().makeTranslation(0,y,0).multiply(M4().makeRotationY(az)).multiply(M4().makeRotationZ(elev)));
 function normalize(g,rad,height){g.computeBoundingBox();const b=g.boundingBox;const r=Math.max(-b.min.x,b.max.x,-b.min.z,b.max.z);g.scale(rad/r,height/b.max.y,rad/r);return g}
-function grassGeo(n,thin,seed){const r=rng(seed),L=[];
-  for(let i=0;i<n;i++){const g=blade(.8+r()*.35,thin?.022:.045,.18+r()*.4,5,.55,1.2);orient(g,1.05+r()*.42,i/n*Math.PI*2+r()*.6);g.translate((r()-.5)*.06,0,(r()-.5)*.06);L.push(g)}
-  return normalize(merge(L),.5,1)}
-function clumpGeo(seed){const r=rng(seed),L=[];
-  for(let i=0;i<20;i++){const g=blade(.42+r()*.2,.13+r()*.06,.3+r()*.4,4,.5,1.08);orient(g,.3+r()*.7,i*2.4+r()*.3,r()*.05);L.push(g)}
-  for(let i=0;i<26;i++){const t=r(),g=blade(.2+r()*.12,.08+r()*.04,.25+r()*.3,3,.62,1.15);g.translate(.01,0,0);orient(g,.5+r()*.6,i*2.4+r()*.5,.12+t*.75);
-    g.translate((r()-.5)*.08,0,(r()-.5)*.08);L.push(g)}
-  return normalize(merge(L),.5,1)}
 function fib(i,n){const y=1-2*(i+.5)/n,rr=Math.sqrt(1-y*y),a=i*2.39996;return new THREE.Vector3(Math.cos(a)*rr,y,Math.sin(a)*rr)}
 const floret=(s)=>new THREE.OctahedronGeometry(s,0);
 function headGeo(sp,seed){
@@ -320,7 +322,7 @@ function headGeo(sp,seed){
     const c=new THREE.SphereGeometry(.02,10,6,0,Math.PI*2,0,Math.PI/2);c.scale(1,sp.cone,1);
     add(c,(x,y)=>.75+y*12,1);
   }else if(sp.head==='spike'){
-    const N=sp.airy?14:20;
+    const N=sp.airy?11:15;
     for(let i=0;i<N;i++){const t=i/(N-1),g=floret((sp.airy?.009:.013)*(1-t*.55)),a=i*2.39996,rd=(sp.airy?.024:.016)*(1-t*.6);
       g.translate(Math.cos(a)*rd,t*.27,Math.sin(a)*rd);add(g,.78+r()*.32+t*.12)}
     const tip=floret(.006);tip.translate(0,.285,0);add(tip,1.1);
@@ -331,27 +333,86 @@ function headGeo(sp,seed){
       for(let i=0;i<40;i++){const v=fib(i,40),g=new THREE.ConeGeometry(.0045,.018,3);g.translate(0,.009,0);
         g.applyMatrix4(M4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),v)));g.translate(v.x*.026,v.y*.026,v.z*.026);add(g,.9+r()*.3)}}
   }else if(sp.head==='umbel'){
-    const N=38;for(let i=0;i<N;i++){const rd=Math.sqrt((i+.5)/N)*.078,a=i*2.39996,g=floret(.0095);
+    const N=26;for(let i=0;i<N;i++){const rd=Math.sqrt((i+.5)/N)*.078,a=i*2.39996,g=floret(.0095);
       g.translate(Math.cos(a)*rd,.02*(1-(rd/.078)**2)+r()*.005,Math.sin(a)*rd);add(g,.8+r()*.35)}
     for(let i=0;i<6;i++){const g=new THREE.CylinderGeometry(.002,.002,.03,3);g.translate(0,-.012,0);
       g.applyMatrix4(M4().makeRotationZ((r()-.5)*.8));add(g,.6)}
   }else if(sp.head==='plume'){
     if(sp.brush){for(let i=0;i<30;i++){const t=i/29,g=floret(.011*(1-Math.abs(t-.45)*.9)),a=i*2.39996;
       g.translate(Math.cos(a)*.016+t*.03,t*.15,Math.sin(a)*.016);add(g,.8+r()*.3+t*.1)}}
-    else{for(let i=0;i<9;i++){const g=new THREE.ConeGeometry(.006,.26+r()*.08,3);g.translate(0,.14,0);
-      g.applyMatrix4(M4().makeRotationY(i/9*Math.PI*2).multiply(M4().makeRotationX(.12+r()*.35)));add(g,(x,y)=>.75+y*1.4)}}
+    else{const nn=sp.thinPlume?5:9;for(let i=0;i<nn;i++){const g=new THREE.ConeGeometry(sp.thinPlume?.004:.006,(sp.thinPlume?.16:.26)+r()*.08,3);g.translate(0,.14,0);
+      g.applyMatrix4(M4().makeRotationY(i/nn*Math.PI*2).multiply(M4().makeRotationX(.12+r()*.35)));add(g,(x,y)=>.75+y*1.4)}}
   }
   const g=merge(L);g.scale(sp.hsz||1,sp.hsz||1,sp.hsz||1);return g;
 }
-const GEO={
-  grass:grassGeo(20,false,11), grassThin:grassGeo(32,true,12), clump:clumpGeo(5),
-  stem:(()=>{const g=new THREE.CylinderGeometry(.0035,.006,1,4,1,true);g.translate(0,.5,0);return attrs(g,(x,y)=>.7+y*.4)})(),
-  stemLeafy:(()=>{const c=new THREE.CylinderGeometry(.0035,.006,1,4,1,true);c.translate(0,.5,0);const L=[attrs(c,(x,y)=>.7+y*.4)];
-    [[.2,.11,0],[.36,.095,1.57],[.52,.08,.4],[.66,.06,1.9]].forEach(([y,len,az])=>{for(const side of [0,Math.PI]){
-      const g=blade(len,.03,.35,3,.62,1.05);orient(g,.55,az+side,y);L.push(g)}});
-    return merge(L)})(),
-};
 const headCache={};
+/* ── 절차적 식물: 줄기가 휘며 갈라지고, 마디마다 잎이 달린다 ── */
+const UPV=new THREE.Vector3(0,1,0);
+function tube(a,b,r0,r1,sh=.7){const d=b.clone().sub(a),L=d.length();if(L<1e-4)return null;
+  const g=new THREE.CylinderGeometry(r1,r0,L,3,1,true);g.translate(0,L/2,0);
+  g.applyMatrix4(M4().compose(a,new THREE.Quaternion().setFromUnitVectors(UPV,d.normalize()),new THREE.Vector3(1,1,1)));return attrs(g,sh)}
+function placeLeaf(g,pos,az,elev){return g.applyMatrix4(M4().makeTranslation(pos.x,pos.y,pos.z).multiply(M4().makeRotationY(az)).multiply(M4().makeRotationZ(elev)))}
+function rvec(r){return new THREE.Vector3(r()-.5,r()-.5,r()-.5)}
+function buildPlant(sp,seed){
+  const r=rng(seed),parts=[],tips=[],H=sp.h;
+  const push=g=>{if(g)parts.push(g)};
+  if(sp.type==='grass'){
+    // 분수처럼 사방으로 휘어지는 잎
+    for(let i=0;i<sp.blades;i++){const len=sp.bl*(.5+r()*.65),g=blade(len,sp.bw*(.8+r()*.5),.35+r()*1.05,5,.5,1.15);
+      placeLeaf(g,new THREE.Vector3((r()-.5)*.07,0,(r()-.5)*.07),r()*Math.PI*2,.75+r()*.75);push(g)}
+  }else{
+    const nb=Math.round((sp.basal??7)*1.5),bl=(sp.bl??.2)*1.25,bw=(sp.bw??.05)*1.2;
+    for(let i=0;i<nb;i++){const g=blade(bl*(.6+r()*.6),bw*(.8+r()*.4),.4+r()*.5,4,.5,1.05);placeLeaf(g,new THREE.Vector3(0,.01,0),i/nb*Math.PI*2+r()*.6,.2+r()*.6);push(g)}
+  }
+  const [s0,s1]=sp.stems, ns=s0+Math.floor(r()*(s1-s0+1));
+  const depthMax=sp.depth??(sp.branch?1:0), wob=sp.wob??.16, arch=sp.arch??0;
+  function grow(p,dir,len,depth,rad){
+    const segs=depth?4:7, step=len/segs; let pos=p.clone(), d=dir.clone();
+    const az0=Math.atan2(-d.z,d.x);
+    for(let k=0;k<segs;k++){
+      const t=(k+1)/segs;
+      d.add(rvec(r).multiplyScalar(wob)).addScaledVector(UPV,depth?.05:.035-arch*.12*t).normalize();
+      if(arch){const out=new THREE.Vector3(d.x,0,d.z);if(out.lengthSq()>1e-6)d.addScaledVector(out.normalize(),arch*.08).normalize()}
+      const np=pos.clone().addScaledVector(d,step);
+      push(tube(pos,np,rad*(1-k/segs*.55),rad*(1-(k+1)/segs*.55),sp.type==='grass'?.8:.68));
+      // 마디 잎 (어긋나기/마주나기 섞임)
+      if(sp.ll && k<segs-1 && sp.type!=='grass'){
+        const sz=sp.ll*1.55*(1-t*.5)*(depth?.75:1);
+        const n=1+Math.floor(r()*2.6);
+        for(let j=0;j<n;j++){const g=blade(sz*(.75+r()*.5),Math.max(sp.lw*1.6,.012)*(.8+r()*.4),.25+r()*.45,3,.6,1.08);
+          placeLeaf(g,np,az0+(k*2.4)+j*(Math.PI*2/n)+(r()-.5)*.7,.1+r()*.8);push(g)}
+      }
+      // 곁가지
+      const canBranch=depth<depthMax && k>=Math.floor(segs*.35) && k<segs-1;
+      if(canBranch && r()<sp.branch){
+        const axis=d.clone().cross(rvec(r)).normalize();
+        const bd=d.clone().applyAxisAngle(axis,(sp.bAng||.5)*(.7+r()*.6));
+        grow(np,bd,len*(.32+r()*.3)*(1-t*.3),depth+1,rad*.72);
+      }
+      pos=np;
+    }
+    tips.push({p:pos.clone(),d:d.clone(),lvl:depth});
+    // 냉초처럼 꼭대기에서 촛대처럼 갈라짐
+    if(sp.whorl&&depth===0){const n=3+Math.floor(r()*3);for(let j=0;j<n;j++){const a=j/n*Math.PI*2+r();
+      const bd=new THREE.Vector3(Math.cos(a)*.45,1,Math.sin(a)*.45).normalize();
+      const q=pos.clone().addScaledVector(bd,len*.12);push(tube(pos,q,rad*.4,rad*.3));
+      const qq=q.clone().addScaledVector(UPV.clone().addScaledVector(bd,.2).normalize(),len*.06);push(tube(q,qq,rad*.3,rad*.25));
+      tips.push({p:qq,d:UPV.clone().addScaledVector(bd,.25).normalize(),lvl:1})}}
+  }
+  for(let i=0;i<ns;i++){
+    const a=r()*Math.PI*2, tl=Math.min(1.1,(sp.tilt||.2)*1.4*(.3+r()*.9));
+    const dir=new THREE.Vector3(Math.sin(tl)*Math.cos(a),Math.cos(tl),Math.sin(tl)*Math.sin(a));
+    const base=new THREE.Vector3(Math.cos(a)*sp.w*.08*r(),0,Math.sin(a)*sp.w*.08*r());
+    grow(base,dir,H*(.72+r()*.32)*(sp.type==='grass'?1.05:1),0,(sp.type==='grass'?.0035:.0055)*(.8+r()*.4));
+  }
+  // 꽃 방향: 데이지·산방꽃은 하늘 쪽, 수상꽃·이삭은 줄기 방향
+  const upW={daisy:.55,umbel:.7,globe:.3,spike:.1,plume:0,none:0}[sp.head];
+  for(const t of tips){const dd=t.d.clone().lerp(UPV,upW).normalize();t.q=new THREE.Quaternion().setFromUnitVectors(UPV,dd)}
+  return {geo:merge(parts),tips};
+}
+const VARIANTS=5, bodyCache={};
+function variant(k,v){const c=(bodyCache[k]??=[]);return c[v]??=buildPlant(SP[k],(k.charCodeAt(0)*977+k.length*131+v*7919)|0)}
+
 const mat=(c,o={})=>patch(new THREE.MeshStandardMaterial({color:c,roughness:.85,flatShading:true,side:THREE.DoubleSide,...o}));
 
 /* ───────────── 상태 ───────────── */
@@ -360,124 +421,107 @@ const bedGroup=new THREE.Group(); scene.add(bedGroup);
 const plantGroup=new THREE.Group(); scene.add(plantGroup);
 let meshes={}; // speciesKey → {fol,stem,head,plants,heads}
 
-/* ───────────── 식재 알고리즘 ───────────── */
+/* ───────────── 식재 알고리즘 ─────────────
+   무작위 다트 던지기 + 종별 크기에 따른 간격 + 노이즈 군락 + 드문드문 섞이는 개체 */
 function plantBed(bed){
   const comp=COMPS.find(c=>c.id===bed.comp), keys=Object.keys(comp.mix), r=rng(bed.seed);
   const total=keys.reduce((s,k)=>s+comp.mix[k],0);
   let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9; for(const p of bed.pts){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z)}
-  const cell=.42, out=[];
-  for(let x=minX;x<=maxX;x+=cell)for(let z=minZ;z<=maxZ;z+=cell){
-    const px=x+(r()-.5)*cell*.85, pz=z+(r()-.5)*cell*.85;
-    if(!inPoly(px,pz,bed.pts)) continue;
-    // 드리프트: 종마다 부드러운 노이즈로 군락을 만든다
-    let best=null,bs=-1;
-    keys.forEach((k,i)=>{const sp=SP[k],sc=sp.type==='grass'&&comp.mix[k]>=3?1.4:2.4;
-      const n=vnoise(px/sc,pz/sc,bed.seed*31+i*97);
-      const s=(comp.mix[k]/total)*(.25+Math.pow(n,2.2)*2.2)*(.75+r()*.5);
-      if(s>bs){bs=s;best=k}});
-    const sp=SP[best];
-    if(sp.w>.6 && r()<.45) continue; // 큰 풀은 조금 성기게
-    out.push({k:best,x:px,z:pz,rot:r()*Math.PI*2,s:.8+r()*.4,hs:.85+r()*.3,lx:(r()-.5)*.08,lz:(r()-.5)*.08,
-      heads:Array.from({length:Math.max(0,Math.round(sp.heads*(.7+r()*.6)))},()=>{const a=r()*Math.PI*2,d=Math.sqrt(r())*sp.w*.32;return{dx:Math.cos(a)*d,dz:Math.sin(a)*d,h:.82+r()*.28,tilt:(r()-.5)*.25,ta:r()*Math.PI*2}})});
+  const area=polyArea(bed.pts), cs=.6, grid=new Map(), out=[];
+  const key=(x,z)=>Math.floor(x/cs)+','+Math.floor(z/cs);
+  const pick=(x,z)=>{
+    if(r()<.08){let t=r()*total;for(const k of keys){t-=comp.mix[k];if(t<=0)return k}return keys[0]}
+    let best=keys[0],bs=-1;
+    keys.forEach((k,i)=>{const sc=SP[k].type==='grass'&&comp.mix[k]>=3?1.3:1.9+(i%3)*.5;
+      const n=vnoise(x/sc+i*3.1,z/sc,bed.seed*31+i*97);
+      const s=(comp.mix[k]/total)*(.12+Math.pow(n,2.4)*2.6)*(.6+r()*.8);if(s>bs){bs=s;best=k}});
+    return best};
+  const tries=Math.ceil(area*60);
+  for(let t=0;t<tries;t++){
+    const x=lerp(minX,maxX,r()), z=lerp(minZ,maxZ,r());
+    if(!inPoly(x,z,bed.pts)) continue;
+    const k=pick(x,z), sp=SP[k], rad=sp.w*.5*(.75+r()*.5);
+    let ok=true; const gx=Math.floor(x/cs),gz=Math.floor(z/cs);
+    for(let i=-2;i<=2&&ok;i++)for(let j=-2;j<=2&&ok;j++){const c=grid.get((gx+i)+','+(gz+j));if(!c)continue;
+      for(const o of c){if(Math.hypot(o.x-x,o.z-z)<(o.rad+rad)*.56){ok=false;break}}}
+    if(!ok) continue;
+    const p={k,v:Math.floor(r()*VARIANTS),x,z,rad,rot:r()*Math.PI*2,s:.82+r()*.36};
+    out.push(p); const kk=key(x,z); (grid.get(kk)??grid.set(kk,[]).get(kk)).push(p);
   }
   bed.plants=out;
 }
 
 /* ───────────── 계절 모델 ───────────── */
 function season(sp,m){ // m: 1.0 ~ 12.99
+  const [s,e]=sp.bloom, leaf=C(sp.leaf), dead=sp.type==='grass'?C(sp.fall):DEAD.clone();
   let grow,fol;
-  const leaf=C(sp.leaf);
-  if(sp.type==='grass'){
-    if(sp.ever){grow=m<3.5||m>11.5?.7:lerp(.7,1,ss((m-3.5)/3));fol=leaf.clone().lerp(C(sp.fall),m>10?ss((m-10)/2):m<3.5?1-ss((m-2.5)/1):0);}
-    else{
-      if(m<3) grow=.85; else if(m<3.5) grow=lerp(.85,.08,(m-3)/.5); else if(m<8) grow=lerp(.08,1,ss((m-3.5)/4.5)); else if(m<12) grow=1; else grow=lerp(1,.85,m-12);
-      const fall=C(sp.fall);
-      if(m<3.5) fol=fall; else if(m<4.5) fol=fall.clone().lerp(leaf,m-3.5); else if(m<9.2) fol=leaf; else fol=leaf.clone().lerp(fall,ss((m-9.2)/1.8));
-    }
-  }else{
-    if(sp.ever){grow=m<4||m>11?.55:lerp(.55,1,ss((m-4)/2));fol=leaf;}
-    else{
-      if(m<3.2) grow=.0; else if(m<6) grow=lerp(.05,1,ss((m-3.2)/2.8)); else if(m<10.5) grow=1; else grow=lerp(1,.5,ss((m-10.5)/1.6));
-      fol=m<3.6?DEAD.clone():leaf.clone().lerp(DEAD,m>10?ss((m-10)/2):0);
-    }
+  if(sp.ever){grow=(m<3.5||m>11.5)?.75:lerp(.75,1,ss((m-3.5)/2.5));fol=leaf.clone().lerp(dead,sp.type==='grass'&&(m>10.5||m<3.5)?.45:0)}
+  else{
+    const full=Math.max(s,6);
+    if(m<3.2) grow=.92; else if(m<3.6) grow=lerp(.92,.04,(m-3.2)/.4); else if(m<full) grow=lerp(.04,1,ss((m-3.6)/(full-3.6))); else grow=1;
+    if(m<3.6) fol=dead; else if(m<9.4) fol=leaf; else fol=leaf.clone().lerp(dead,ss((m-9.4)/2));
   }
-  // 꽃 → 씨앗 머리
-  const [s,e]=sp.bloom; let bloom=0,seed=0;
+  let bloom=0,seed=0;
   if(sp.head!=='none'){
     const on=ss((m-s)/.6), off=ss((m-(e+1))/.7);
-    bloom=on*(1-off);
-    seed=off;
-    if(m<3.6 && !(sp.head==='globe'&&sp.big)) seed=1-ss((m-3.1)/.5); // 겨울 실루엣 → 3월 정리
+    bloom=on*(1-off); seed=off;
+    if(m<3.6) seed=1-ss((m-3.1)/.5);
     if(sp.big && m>e+1.8) seed=0;
   }
   const seedF=seed>0?clamp(seed/(bloom+seed+1e-6)):0;
   const headC=C(sp.fl).lerp(sp.type==='grass'?STRAW:SEED,seedF);
   const centerC=C(sp.cc||sp.fl).lerp(SEED,seedF*.8);
   const headS=bloom+seed*(sp.type==='grass'?.95:.8);
-  // 꽃대 높이: 봄 생장에 맞춰 자람
-  let stemGrow = sp.type==='grass' ? grow : (m<3.6 ? (seed>0?.95:0) : lerp(.15,1,ss((m-4)/(Math.max(s-4,1)))) );
-  if(sp.type!=='grass' && m>10.5 && seed>0) stemGrow=lerp(1,.9,ss((m-10.5)/2));
-  return {grow,fol,headC,headS,stemGrow,centerC};
+  return {grow,fol,headC,headS,centerC};
 }
 
 /* ───────────── 메쉬 생성/갱신 ───────────── */
 function rebuild(){
-  for(const k in meshes){const o=meshes[k];[o.fol,o.stem,o.head].forEach(mm=>{if(mm){plantGroup.remove(mm);mm.material.dispose()}})}
+  for(const k in meshes){const o=meshes[k];for(const b of o.bodies){plantGroup.remove(b.mesh);b.mesh.material.dispose()}if(o.head){plantGroup.remove(o.head);o.head.material.dispose()}}
   meshes={};
   const by={};
   for(const b of state.beds)for(const p of b.plants)(by[p.k]??=[]).push(p);
   for(const k in by){
-    const sp=SP[k],list=by[k];
-    const nHeads=list.reduce((s,p)=>s+p.heads.length,0);
-    const fg=sp.type==='grass'?(sp.thin?GEO.grassThin:GEO.grass):GEO.clump;
-    const fol=new THREE.InstancedMesh(fg,mat(sp.leaf),list.length);
-    fol.castShadow=fol.receiveShadow=true;
-    plantGroup.add(fol);
-    let stem=null,head=null;
-    if(nHeads){
-      stem=new THREE.InstancedMesh(sp.type==='grass'?GEO.stem:GEO.stemLeafy,mat(sp.leaf),nHeads); stem.castShadow=true;
-      head=new THREE.InstancedMesh(headCache[k]??=headGeo(sp,k.length*131+7),mat(sp.fl,{roughness:.7}),nHeads); head.castShadow=true;
-      plantGroup.add(stem,head);
-    }
-    for(const mm of [fol,stem,head])if(mm){mm.customDepthMaterial=depthMat;mm.frustumCulled=false}
-    meshes[k]={fol,stem,head,list};
+    const sp=SP[k],list=by[k],bodies=[];
+    const fm=mat(sp.leaf);
+    for(let v=0;v<VARIANTS;v++){const lv=list.filter(p=>p.v===v);if(!lv.length)continue;
+      const mesh=new THREE.InstancedMesh(variant(k,v).geo,fm,lv.length);bodies.push({mesh,list:lv});plantGroup.add(mesh)}
+    const nHeads=list.reduce((s,p)=>s+variant(k,p.v).tips.length,0);
+    let head=null;
+    if(sp.head!=='none'&&nHeads){head=new THREE.InstancedMesh(headCache[k]??=headGeo(sp,k.length*131+7),mat(sp.fl,{roughness:.65}),nHeads);plantGroup.add(head)}
+    for(const mm of [...bodies.map(b=>b.mesh),head])if(mm){mm.castShadow=true;mm.receiveShadow=true;mm.customDepthMaterial=depthMat;mm.frustumCulled=false}
+    meshes[k]={bodies,head,list,fm};
   }
   updateSeason();
 }
-const O=new THREE.Object3D(), up=new THREE.Vector3(0,1,0);
+const O=new THREE.Object3D(), qR=new THREE.Quaternion(), tmpV=new THREE.Vector3(), hidden=new THREE.Matrix4().makeScale(0,0,0);
+const LVL=[1,.78,.62];
 function updateSeason(){
   const m=1+state.month;
   for(const k in meshes){
-    const sp=SP[k],o=meshes[k],se=season(sp,m);
-    o.fol.material.color.copy(se.fol);
-    if(o.stem){o.stem.material.color.copy(se.fol).multiplyScalar(.85);o.head.material.color.copy(se.headC);o.head.material.userData.uCenter.value.copy(se.centerC)}
-    let hi=0;
-    o.list.forEach((p,i)=>{
-      const g=se.grow;
-      if(sp.type==='grass'){O.position.set(p.x,0,p.z);O.rotation.set(p.lx,p.rot,p.lz);const H=sp.h*.72*p.hs*Math.max(g,.001);O.scale.set(sp.w*1.3*p.s*(.5+.5*g),H,sp.w*1.3*p.s*(.5+.5*g));}
-      else{O.position.set(p.x,0,p.z);O.rotation.set(0,p.rot,0);const fh=(sp.ever?.75:sp.tall?.62:.55)*sp.h*p.hs*Math.max(g,.001);const fw=sp.w*1.25*p.s*(.35+.65*g)*(sp.tall?.8:1);O.scale.set(fw,fh,fw);}
-      O.updateMatrix(); o.fol.setMatrixAt(i,O.matrix);
-      if(o.stem){
-        for(const hd of p.heads){
-          const H=sp.h*p.hs*hd.h*se.stemGrow, vis=se.headS>.02&&H>.03;
-          const bx=p.x+hd.dx*(.6+.4*se.stemGrow), bz=p.z+hd.dz*(.6+.4*se.stemGrow);
-          const tx=Math.cos(hd.ta)*hd.tilt*H*.35, tz=Math.sin(hd.ta)*hd.tilt*H*.35;
-          // 꽃대
-          const dir=new THREE.Vector3(tx,H,tz); const len=dir.length();
-          O.position.set(bx,0,bz); O.quaternion.setFromUnitVectors(up,dir.normalize()); O.scale.set(1,len,1);
-          if(!vis) O.scale.set(0,0,0);
-          O.updateMatrix(); o.stem.setMatrixAt(hi,O.matrix);
-          // 꽃
-          const hs=vis?se.headS*(.85+hd.h*.2):0;
-          O.position.set(bx+tx,H,bz+tz); O.rotation.set(hd.tilt*.6,hd.ta,0); O.scale.setScalar(Math.max(hs,0.0001));
-          if(sp.head==='plume'&&!sp.brush&&sp.h>1.2)O.scale.set(hs,hs*1.5,hs);
-          O.updateMatrix(); o.head.setMatrixAt(hi,O.matrix);
-          hi++;
+    const sp=SP[k],o=meshes[k],se=season(sp,m),g=se.grow;
+    o.fm.color.copy(se.fol);
+    if(o.head){o.head.material.color.copy(se.headC);o.head.material.userData.uCenter.value.copy(se.centerC)}
+    const sxz=.5+.5*g;
+    for(const b of o.bodies){
+      b.list.forEach((p,i)=>{O.position.set(p.x,0,p.z);O.rotation.set(0,p.rot,0);O.scale.set(p.s*sxz,p.s*Math.max(g,.001),p.s*sxz);O.updateMatrix();b.mesh.setMatrixAt(i,O.matrix)});
+      b.mesh.instanceMatrix.needsUpdate=true;
+    }
+    if(o.head){
+      let hi=0; const show=se.headS>.02;
+      for(const p of o.list){
+        qR.setFromAxisAngle(UPV,p.rot);
+        for(const t of variant(k,p.v).tips){
+          if(!show){o.head.setMatrixAt(hi++,hidden);continue}
+          tmpV.set(t.p.x*p.s*sxz,t.p.y*p.s*g,t.p.z*p.s*sxz).applyQuaternion(qR);
+          O.position.set(p.x+tmpV.x,tmpV.y,p.z+tmpV.z);
+          O.quaternion.copy(qR).multiply(t.q);
+          O.scale.setScalar(se.headS*LVL[t.lvl]*(.85+p.s*.2));
+          O.updateMatrix();o.head.setMatrixAt(hi++,O.matrix);
         }
       }
-    });
-    o.fol.instanceMatrix.needsUpdate=true;
-    if(o.stem){o.stem.instanceMatrix.needsUpdate=true;o.head.instanceMatrix.needsUpdate=true}
+      o.head.instanceMatrix.needsUpdate=true;
+    }
   }
 }
 
@@ -611,61 +655,112 @@ if(!params.has('empty')) demo();
 setMonth(params.has('m')?(+params.get('m')-1):7.5); refreshUI(); setTool('draw');
 if(params.get('view')==='plan')setView('plan');
 
-/* ───────────── 유화 후처리 (쿠와하라 필터 + 캔버스 결) ───────────── */
+/* ───────────── 유화 후처리 (2단계) ─────────────
+   1단계: 작은 쿠와하라로 물감 면 + 깊이 윤곽선 + 색감
+   2단계: 형태의 결(구조 텐서)을 따라 붓질로 문지르고, 붓자국 두께(임파스토) 음영 + 캔버스 */
 const rt=new THREE.WebGLRenderTarget(1,1,{samples:4,type:THREE.HalfFloatType});
-const fsScene=new THREE.Scene(),fsCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-const paintMat=new THREE.ShaderMaterial({
-  defines:{R:4},
-  uniforms:{tDiffuse:{value:rt.texture},res:{value:new THREE.Vector2(1,1)}},
-  vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-  fragmentShader:`
-uniform sampler2D tDiffuse; uniform vec2 res; varying vec2 vUv;
+rt.depthTexture=new THREE.DepthTexture(1,1);
+const rtP=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType});
+const fsCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const VS=`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+const NOISE=`
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}`;
+const pass1=new THREE.ShaderMaterial({defines:{R:2},
+  uniforms:{tDiffuse:{value:rt.texture},tDepth:{value:rt.depthTexture},res:{value:new THREE.Vector2(1,1)},near:{value:.1},far:{value:300},isOrtho:{value:0}},
+  vertexShader:VS, fragmentShader:`
+uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform vec2 res; uniform float near; uniform float far; uniform float isOrtho;
+varying vec2 vUv;${NOISE}
+float ld(vec2 uv){float d=texture2D(tDepth,uv).x; return isOrtho>.5? near+d*(far-near) : near*far/(far-d*(far-near));}
 void main(){
-  vec2 px=1./res;
-  // 붓의 흔들림: 저주파 노이즈로 샘플 위치를 비튼다
-  vec2 q=vUv*res;
-  vec2 warp=(vec2(vn(q/11.),vn(q/11.+17.3))-.5)*px*2.2;
-  vec2 uv=vUv+warp;
+  vec2 px=1./res, q=vUv*res;
   vec3 m0=vec3(0),m1=vec3(0),m2=vec3(0),m3=vec3(0),s0=vec3(0),s1=vec3(0),s2=vec3(0),s3=vec3(0),c;
   for(int j=0;j<=R;j++)for(int i=0;i<=R;i++){
     vec2 o=vec2(float(i),float(j))*px;
-    c=texture2D(tDiffuse,uv+vec2(-o.x,-o.y)).rgb;m0+=c;s0+=c*c;
-    c=texture2D(tDiffuse,uv+vec2( o.x,-o.y)).rgb;m1+=c;s1+=c*c;
-    c=texture2D(tDiffuse,uv+vec2( o.x, o.y)).rgb;m2+=c;s2+=c*c;
-    c=texture2D(tDiffuse,uv+vec2(-o.x, o.y)).rgb;m3+=c;s3+=c*c;
+    c=texture2D(tDiffuse,vUv+vec2(-o.x,-o.y)).rgb;m0+=c;s0+=c*c;
+    c=texture2D(tDiffuse,vUv+vec2( o.x,-o.y)).rgb;m1+=c;s1+=c*c;
+    c=texture2D(tDiffuse,vUv+vec2( o.x, o.y)).rgb;m2+=c;s2+=c*c;
+    c=texture2D(tDiffuse,vUv+vec2(-o.x, o.y)).rgb;m3+=c;s3+=c*c;
   }
-  float n=float((R+1)*(R+1)); vec3 col=m0/n; float best=1e9; vec3 mm,v; float sg;
+  float n=float((R+1)*(R+1)); vec3 col=m0/n,mm,v; float best=1e9,sg;
   mm=m0/n;v=abs(s0/n-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
   mm=m1/n;v=abs(s1/n-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
   mm=m2/n;v=abs(s2/n-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
   mm=m3/n;v=abs(s3/n-mm*mm);sg=v.r+v.g+v.b;if(sg<best){best=sg;col=mm;}
-  // 물감 색감: 채도·따뜻함 살짝
-  float l=dot(col,vec3(.2126,.7152,.0722));
-  col=mix(vec3(l),col,1.18)*vec3(1.02,1.,.96);
-  // 캔버스 직물 + 물감 두께감
-  float weave=sin(gl_FragCoord.x*1.25)*sin(gl_FragCoord.y*1.25);
-  float impasto=vn(q/3.2+vn(q/40.)*6.)-.5;
-  col*=1.+weave*.018+impasto*.07;
-  col*=mix(1.,.84,smoothstep(.35,.95,length(vUv-.5)*1.35));
+  // 깊이 윤곽선
+  float d=ld(vUv);
+  float tl=ld(vUv+px*vec2(-1,1)),t=ld(vUv+px*vec2(0,1)),tr=ld(vUv+px*vec2(1,1));
+  float l=ld(vUv+px*vec2(-1,0)),r=ld(vUv+px*vec2(1,0));
+  float bl=ld(vUv+px*vec2(-1,-1)),b=ld(vUv+px*vec2(0,-1)),br=ld(vUv+px*vec2(1,-1));
+  float gx=(tr+2.*r+br)-(tl+2.*l+bl), gy=(tl+2.*t+tr)-(bl+2.*b+br);
+  float edge=length(vec2(gx,gy))/max(d,.001);
+  float line=smoothstep(.06,.18,edge);
+  col=mix(col,col*vec3(.3,.28,.32)+vec3(.012,.01,.016),line*.78);
+  // 물감 색감
+  float lu=lum(col); col=mix(vec3(lu),col,1.3); col=pow(max(col,0.),vec3(1.05))*vec3(1.03,1.,.94);
+  gl_FragColor=vec4(col,1.);
+}`});
+const pass2=new THREE.ShaderMaterial({
+  uniforms:{tPaint:{value:rtP.texture},res:{value:new THREE.Vector2(1,1)},brush:{value:1.4}},
+  vertexShader:VS, fragmentShader:`
+uniform sampler2D tPaint; uniform vec2 res; uniform float brush; varying vec2 vUv;${NOISE}
+float strokeH(vec2 q,vec2 t){vec2 p=vec2(dot(q,t),dot(q,vec2(-t.y,t.x)));
+  return vn(p*vec2(.075,.42))*.6+vn(p*vec2(.16,.9)+3.7)*.4;}
+void main(){
+  vec2 px=1./res, q=vUv*res;
+  // 구조 텐서로 형태의 결 방향 구하기
+  float Sxx=0.,Syy=0.,Sxy=0.;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    vec2 o=vec2(float(i),float(j))*px*2.;
+    float gx=lum(texture2D(tPaint,vUv+o+vec2(px.x,0)).rgb)-lum(texture2D(tPaint,vUv+o-vec2(px.x,0)).rgb);
+    float gy=lum(texture2D(tPaint,vUv+o+vec2(0,px.y)).rgb)-lum(texture2D(tPaint,vUv+o-vec2(0,px.y)).rgb);
+    Sxx+=gx*gx;Syy+=gy*gy;Sxy+=gx*gy;}
+  float ang=.5*atan(2.*Sxy,Sxx-Syy)+1.5708;
+  float coh=sqrt((Sxx-Syy)*(Sxx-Syy)+4.*Sxy*Sxy)/(Sxx+Syy+1e-5);
+  float na=vn(q/70.)*6.2832+vn(q/23.)*1.2;
+  float strength=smoothstep(.0004,.004,Sxx+Syy)*coh;
+  vec2 tA=vec2(cos(ang),sin(ang)), tN=vec2(cos(na),sin(na));
+  vec2 t=normalize(mix(tN,tA*sign(dot(tA,tN)+1e-4),strength));
+  // 붓으로 결 따라 문지르기
+  float len=brush*(.6+vn(q/9.)*.9);
+  vec3 col=vec3(0); float wsum=0.;
+  for(int k=-5;k<=5;k++){float fk=float(k);float w=exp(-fk*fk/14.);
+    col+=texture2D(tPaint,vUv+t*fk*len*px).rgb*w;wsum+=w;}
+  col/=wsum;
+  // 임파스토: 붓자국 높이 → 음영·하이라이트
+  float h0=strokeH(q,t),hx=strokeH(q+vec2(1,0),t),hy=strokeH(q+vec2(0,1),t);
+  vec3 nrm=normalize(vec3((h0-hx)*1.6,(h0-hy)*1.6,1.));
+  vec3 L=normalize(vec3(-.55,.65,.55));
+  col*=1.+(dot(nrm,L)-L.z)*mix(.18,.45,strength);
+  col+=pow(max(dot(reflect(-L,nrm),vec3(0,0,1)),0.),28.)*.03;
+  // 캔버스
+  float weave=sin(gl_FragCoord.x*1.3)*sin(gl_FragCoord.y*1.3);
+  col*=1.+weave*.018;
+  col*=mix(1.,.82,smoothstep(.35,.95,length(vUv-.5)*1.35));
   gl_FragColor=vec4(max(col,0.),1.);
   #include <colorspace_fragment>
 }`});
-fsScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),paintMat));
+const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),pass1);const fsScene=new THREE.Scene();fsScene.add(quad);
 function sizeRender(){
   const pr=state.paint?Math.min(devicePixelRatio,1.5):Math.min(devicePixelRatio,2);
   renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);
-  const w=Math.round(innerWidth*pr),h=Math.round(innerHeight*pr);rt.setSize(w,h);paintMat.uniforms.res.value.set(w,h);
-  const R=innerWidth<700?2:3; if(paintMat.defines.R!==R){paintMat.defines.R=R;paintMat.needsUpdate=true}
+  const w=Math.round(innerWidth*pr),h=Math.round(innerHeight*pr);rt.setSize(w,h);rtP.setSize(w,h);
+  pass1.uniforms.res.value.set(w,h);pass2.uniforms.res.value.set(w,h);pass2.uniforms.brush.value=Math.max(.8,pr*.85);
 }
 function renderFrame(){
-  if(state.paint){renderer.setRenderTarget(rt);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(fsScene,fsCam)}
-  else renderer.render(scene,camera);
+  if(state.paint){
+    const u=pass1.uniforms;u.near.value=camera.near;u.far.value=camera.far;u.isOrtho.value=camera.isOrthographicCamera?1:0;
+    renderer.setRenderTarget(rt);renderer.render(scene,camera);
+    quad.material=pass1;renderer.setRenderTarget(rtP);renderer.render(fsScene,fsCam);
+    quad.material=pass2;renderer.setRenderTarget(null);renderer.render(fsScene,fsCam);
+  } else renderer.render(scene,camera);
 }
 function setPaint(on){state.paint=on;$$('[data-fx]').forEach(b=>b.classList.toggle('on',(b.dataset.fx==='paint')===on));sizeRender()}
 $$('[data-fx]').forEach(b=>b.onclick=()=>setPaint(b.dataset.fx==='paint'));
+
+
 
 setPaint(!params.has('plain'));
 let lastT=performance.now();
