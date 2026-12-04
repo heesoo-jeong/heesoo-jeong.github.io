@@ -152,3 +152,40 @@
 .grid-hero .hero-bottom a{color:#fff;text-shadow:0 0 24px rgba(0,0,0,.7)}
 .grid-hero .pager{color:#fff}
 @media(max-width:800px){#grid12{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(6,1fr)}}
+
+/* L maze: free collage of LiDAR walkthrough videos on black */
+#grid12.collage{display:block;background:#000;gap:0}
+#grid12.collage video{position:absolute;display:block;width:calc(var(--w)*1%);height:auto;aspect-ratio:16/9;object-fit:cover;left:calc(var(--x)*1%);top:calc(var(--y)*1%);background:#000}
+#grid12.collage{--sw:min(100vw,100svh*16/9);--sh:calc(var(--sw)*9/16);inset:auto;left:calc((100% - var(--sw))/2);top:calc((100% - var(--sh))/2);width:var(--sw);height:var(--sh);overflow:visible}
+.grid-hero{background:#000}
+#grid12.collage video:nth-child(1){--x:3;--y:6;--w:28}
+#grid12.collage video:nth-child(2){--x:35;--y:3;--w:18}
+#grid12.collage video:nth-child(3){--x:57;--y:8;--w:24}
+#grid12.collage video:nth-child(4){--x:84;--y:4;--w:13}
+#grid12.collage video:nth-child(5){--x:35;--y:25;--w:14}
+#grid12.collage video:nth-child(6){--x:84;--y:21;--w:12}
+#grid12.collage video:nth-child(7){--x:6;--y:40;--w:16}
+#grid12.collage video:nth-child(8){--x:26;--y:44;--w:22}
+#grid12.collage video:nth-child(9){--x:52;--y:37;--w:30}
+#grid12.collage video:nth-child(10){--x:86;--y:38;--w:10}
+#grid12.collage video:nth-child(11){--x:12;--y:61;--w:11}
+#grid12.collage video:nth-child(12){--x:85;--y:53;--w:12}
+#grid12.collage video:nth-child(13){--x:40;--y:70;--w:9}
+#grid12.collage video:nth-child(14){--x:62;--y:71;--w:15}
+@media(max-width:800px) and (orientation:portrait){#grid12.collage{--sw:min(100vw,100svh*9/16);--sh:calc(var(--sw)*16/9)}
+#grid12.collage video:nth-child(1){--x:4;--y:4;--w:60}
+#grid12.collage video:nth-child(2){--x:66;--y:6;--w:30}
+#grid12.collage video:nth-child(3){--x:68;--y:18;--w:28}
+#grid12.collage video:nth-child(4){--x:8;--y:26;--w:40}
+#grid12.collage video:nth-child(5){--x:52;--y:30;--w:44}
+#grid12.collage video:nth-child(6){--x:4;--y:41;--w:30}
+#grid12.collage video:nth-child(7){--x:38;--y:47;--w:58}
+#grid12.collage video:nth-child(8){--x:6;--y:54;--w:28}
+#grid12.collage video:nth-child(9){--x:10;--y:67;--w:46}
+#grid12.collage video:nth-child(10){--x:60;--y:68;--w:34}
+#grid12.collage video:nth-child(11){--x:60;--y:81;--w:22}
+#grid12.collage video:nth-child(12){--x:48;--y:24.5;--w:16}
+#grid12.collage video:nth-child(13){--x:36;--y:41;--w:14}
+#grid12.collage video:nth-child(14){--x:40;--y:82;--w:16}
+}
+#grid12.collage[hidden]{display:none}
