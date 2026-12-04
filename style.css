@@ -153,25 +153,14 @@
 .grid-hero .pager{color:#fff}
 @media(max-width:800px){#grid12{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(6,1fr)}}
 
-/* L maze: seven LiDAR walkthroughs arranged as an "L" on black */
-#grid12.collage{display:block;background:#000;gap:0;inset:0;overflow:hidden;--u:min(17svh,9.2vw);--g:min(2.2svh,1.2vw);--x0:calc((100vw - 4*var(--u)*16/9 - 3*var(--g))/2);--y0:calc((86svh - 4*var(--u) - 3*var(--g))/2)}
+/* L maze: seven LiDAR walkthroughs as one horizontal film strip on black */
+#grid12.collage{display:flex;align-items:center;justify-content:center;gap:.6vw;background:#000;inset:0;padding:0 1.3vw 12svh;box-sizing:border-box;overflow:hidden}
 #grid12.collage[hidden]{display:none}
-#grid12.collage video{position:absolute;display:block;height:var(--u);width:auto;aspect-ratio:16/9;object-fit:cover;background:#000;left:calc(var(--x0) + var(--c)*(var(--u)*16/9 + var(--g)));top:calc(var(--y0) + var(--r)*(var(--u) + var(--g)))}
+#grid12.collage video{position:static;flex:0 0 13.4vw;width:13.4vw;height:auto;aspect-ratio:16/9;object-fit:cover;background:#000}
 .grid-hero{background:#000}
-#grid12.collage video:nth-child(1){--c:0;--r:0}
-#grid12.collage video:nth-child(2){--c:0;--r:1}
-#grid12.collage video:nth-child(3){--c:0;--r:2}
-#grid12.collage video:nth-child(4){--c:0;--r:3}
-#grid12.collage video:nth-child(5){--c:1;--r:3}
-#grid12.collage video:nth-child(6){--c:2;--r:3}
-#grid12.collage video:nth-child(7){--c:3;--r:3}
 @media(max-width:800px) and (orientation:portrait){
-#grid12.collage{--u:calc((94vw - 2*var(--g))/3*9/16);--g:2vw;--x0:3vw;--y0:calc((78svh - 5*var(--u) - 4*var(--g))/2)}
-#grid12.collage video:nth-child(1){--c:0;--r:0}
-#grid12.collage video:nth-child(2){--c:0;--r:1}
-#grid12.collage video:nth-child(3){--c:0;--r:2}
-#grid12.collage video:nth-child(4){--c:0;--r:3}
-#grid12.collage video:nth-child(5){--c:0;--r:4}
-#grid12.collage video:nth-child(6){--c:1;--r:4}
-#grid12.collage video:nth-child(7){--c:2;--r:4}
+#grid12.collage{justify-content:flex-start;gap:2vw;padding:0 0 18svh;width:max-content;animation:lzStrip 60s linear infinite alternate}
+#grid12.collage video{flex:0 0 46vw;width:46vw}
+@keyframes lzStrip{from{transform:translateX(3vw)}to{transform:translateX(calc(-100% + 97vw))}}
 }
+@media(prefers-reduced-motion:reduce){#grid12.collage{animation:none}}
