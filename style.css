@@ -153,14 +153,12 @@
 .grid-hero .pager{color:#fff}
 @media(max-width:800px){#grid12{grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(6,1fr)}}
 
-/* L maze: seven LiDAR walkthroughs as one horizontal film strip on black */
-#grid12.collage{display:flex;align-items:center;justify-content:center;gap:.6vw;background:#000;inset:0;padding:0 1.3vw 12svh;box-sizing:border-box;overflow:hidden}
+/* L maze: seven LiDAR walkthroughs in two staggered rows (4 + 3) on black */
+#grid12.collage{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:1.5vw;background:#000;inset:0 0 12svh;margin:0 auto;width:calc(4*22vw + 3*1.5vw);box-sizing:border-box;overflow:visible;padding:0}
 #grid12.collage[hidden]{display:none}
-#grid12.collage video{position:static;flex:0 0 13.4vw;width:13.4vw;height:auto;aspect-ratio:16/9;object-fit:cover;background:#000}
+#grid12.collage video{position:static;flex:0 0 22vw;width:22vw;height:auto;aspect-ratio:16/9;object-fit:cover;background:#000}
 .grid-hero{background:#000}
 @media(max-width:800px) and (orientation:portrait){
-#grid12.collage{justify-content:flex-start;gap:2vw;padding:0 0 18svh;width:max-content;animation:lzStrip 60s linear infinite alternate}
-#grid12.collage video{flex:0 0 46vw;width:46vw}
-@keyframes lzStrip{from{transform:translateX(3vw)}to{transform:translateX(calc(-100% + 97vw))}}
+#grid12.collage{width:calc(2*45vw + 2vw);gap:2vw;inset:0 0 16svh}
+#grid12.collage video{flex-basis:45vw;width:45vw}
 }
-@media(prefers-reduced-motion:reduce){#grid12.collage{animation:none}}
