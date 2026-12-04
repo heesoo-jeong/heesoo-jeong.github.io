@@ -156,37 +156,21 @@
 /* L maze: free collage of LiDAR walkthrough videos on black */
 #grid12.collage{display:block;background:#000;gap:0;inset:0;overflow:hidden}
 #grid12.collage[hidden]{display:none}
-#grid12.collage video{position:absolute;display:block;width:calc(var(--w)*1%);height:auto;aspect-ratio:16/9;object-fit:cover;left:calc(var(--x)*1%);top:calc(var(--y)*1%);background:transparent;
--webkit-mask-image:linear-gradient(90deg,transparent,#000 28%,#000 72%,transparent),linear-gradient(transparent,#000 28%,#000 72%,transparent);-webkit-mask-composite:source-in;
-mask-image:linear-gradient(90deg,transparent,#000 28%,#000 72%,transparent),linear-gradient(transparent,#000 28%,#000 72%,transparent);mask-composite:intersect}
+#grid12.collage video{position:absolute;display:block;width:calc(var(--w)*1%);height:auto;aspect-ratio:16/9;object-fit:cover;left:calc(var(--x)*1%);top:calc(var(--y)*1%);background:#000}
 .grid-hero{background:#000}
-#grid12.collage video:nth-child(1){--x:-2;--y:4;--w:26}
-#grid12.collage video:nth-child(2){--x:27;--y:10;--w:16}
-#grid12.collage video:nth-child(3){--x:46;--y:2;--w:22}
-#grid12.collage video:nth-child(4){--x:72;--y:7;--w:20}
-#grid12.collage video:nth-child(5){--x:90;--y:19;--w:12}
-#grid12.collage video:nth-child(6){--x:8;--y:34;--w:18}
-#grid12.collage video:nth-child(7){--x:31;--y:30;--w:24}
-#grid12.collage video:nth-child(8){--x:58;--y:27;--w:15}
-#grid12.collage video:nth-child(9){--x:74;--y:33;--w:22}
-#grid12.collage video:nth-child(10){--x:2;--y:58;--w:14}
-#grid12.collage video:nth-child(11){--x:20;--y:62;--w:20}
-#grid12.collage video:nth-child(12){--x:45;--y:56;--w:26}
-#grid12.collage video:nth-child(13){--x:74;--y:62;--w:12}
-#grid12.collage video:nth-child(14){--x:88;--y:68;--w:13}
+#grid12.collage video:nth-child(1){--x:2;--y:4;--w:36}
+#grid12.collage video:nth-child(2){--x:42;--y:2;--w:30}
+#grid12.collage video:nth-child(3){--x:76;--y:8;--w:22}
+#grid12.collage video:nth-child(4){--x:6;--y:46;--w:28}
+#grid12.collage video:nth-child(5){--x:38;--y:33;--w:34}
+#grid12.collage video:nth-child(6){--x:76;--y:34;--w:22}
+#grid12.collage video:nth-child(7){--x:58;--y:64;--w:26}
 @media(max-width:800px) and (orientation:portrait){
-#grid12.collage video:nth-child(1){--x:-4;--y:3;--w:58}
-#grid12.collage video:nth-child(2){--x:58;--y:6;--w:40}
-#grid12.collage video:nth-child(3){--x:22;--y:19;--w:44}
-#grid12.collage video:nth-child(4){--x:68;--y:21;--w:32}
-#grid12.collage video:nth-child(5){--x:2;--y:32;--w:36}
-#grid12.collage video:nth-child(6){--x:44;--y:33;--w:52}
-#grid12.collage video:nth-child(7){--x:-3;--y:44;--w:48}
-#grid12.collage video:nth-child(8){--x:50;--y:49;--w:40}
-#grid12.collage video:nth-child(9){--x:12;--y:59;--w:40}
-#grid12.collage video:nth-child(10){--x:56;--y:62;--w:46}
-#grid12.collage video:nth-child(11){--x:-2;--y:72;--w:30}
-#grid12.collage video:nth-child(12){--x:30;--y:73;--w:30}
-#grid12.collage video:nth-child(13){--x:64;--y:77;--w:34}
-#grid12.collage video:nth-child(14){--x:82;--y:40;--w:22}
+#grid12.collage video:nth-child(1){--x:-2;--y:4;--w:74}
+#grid12.collage video:nth-child(2){--x:30;--y:22;--w:70}
+#grid12.collage video:nth-child(3){--x:2;--y:38;--w:52}
+#grid12.collage video:nth-child(4){--x:40;--y:50;--w:60}
+#grid12.collage video:nth-child(5){--x:-2;--y:63;--w:62}
+#grid12.collage video:nth-child(6){--x:62;--y:40;--w:38}
+#grid12.collage video:nth-child(7){--x:50;--y:74;--w:50}
 }
