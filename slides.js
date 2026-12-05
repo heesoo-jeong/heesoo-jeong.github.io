@@ -13,6 +13,8 @@ const E = (src, cap) => ({ t: 'embed', src, cap });
 const projectSlides = {
   moly: { name: 'MOLY & Station', slides: [
     T({ kicker: 'Graduation project · 2026', title: 'MOLY & Station', sub: 'Architecture beyond fixed boundaries', rows: [
+      ['Year', '2026 Spring'],
+      ['Studio', 'Architectural Design 7 · Prof. Da Un Yoo Studio'],
       ['Why', 'Does a home have to remain fixed in one place?'],
       ['How', 'MOLY is a mobile housing unit that changes its form for driving, living and docking. Each unit can connect to a station to form a larger living space, combining private rooms with shared facilities as needed.'],
       ['What', 'Residents move between locations without leaving their personal living space behind. Housing changes in size and configuration according to different lifestyles.'] ] }),
@@ -60,6 +62,8 @@ const projectSlides = {
   archive: { name: 'Mokpo Remodeling Archive', slides: [
     I('archive', 1, 'Street elevation'),
     T({ kicker: 'Adaptive reuse · Mokpo', title: 'Mokpo Remodeling Archive', sub: 'Preservation through transformation', rows: [
+      ['Year', '2025 Spring'],
+      ['Studio', 'Architectural Design 5 · Prof. Yoonhie Lee Studio'],
       ['Why', 'Can new spatial experiences be created while preserving the traces of an existing building?'],
       ['How', 'The original roof truss is preserved, with new structures and spaces introduced beneath it. An opening through the centre connects the city in front with the mountain behind.'],
       ['What', 'As visitors move through the building they meet traces of the past, new architectural elements and views of the landscape within a single journey.'] ] }),
@@ -86,6 +90,8 @@ const projectSlides = {
   library: { name: 'Maze Library', slides: [
     I('library', 1, 'Central Library / massing in context'),
     T({ kicker: 'University library', title: 'Maze Library', sub: 'Architecture of discovery', rows: [
+      ['Year', '2024 Spring'],
+      ['Studio', 'Architectural Design 3 · Prof. Sunhyun Kim Studio'],
       ['Why', 'What if a library let visitors explore freely rather than follow a fixed route?'],
       ['How', 'Spaces of different heights and sizes connect in many directions. Views open and close along crossing paths, and changing floor levels show the same spaces from new angles.'],
       ['What', 'Moving through the library becomes discovery rather than arrival. Visitors find their own routes and places to read and rest.'] ] }),
@@ -111,6 +117,8 @@ const projectSlides = {
   cat: { name: 'Cat House', slides: [
     I('cat', 1, 'A house for Sanago and his two cats'),
     T({ kicker: 'House for a content creator', title: 'Cat House', sub: 'Coexisting spatial worlds', rows: [
+      ['Year', '2023 Spring'],
+      ['Studio', 'Architectural Design 1 · Prof. Da Un Yoo Studio'],
       ['Why', 'How can one home hold the different ways humans and cats live?'],
       ['How', 'Shared and private areas sit along a central axis, with changes in floor level defining each space. Stairs and split levels link rooms for people and make paths where cats climb and rest.'],
       ['What', 'The same space serves different purposes depending on who uses it.'] ] }),
@@ -150,7 +158,9 @@ const projectSlides = {
   ] },
 
   housing: { name: 'Gileum Start-up Complex', slides: [
-    T({ kicker: 'Housing + start-ups · Gileum', title: 'Start-up Complex', sub: 'Opened interstice and layered life', body: [
+    T({ kicker: 'Housing + start-ups · Gileum', title: 'Start-up Complex', sub: 'Opened interstice and layered life', rows: [
+      ['Year', '2025 Fall'],
+      ['Studio', 'Architectural Design 6 · Prof. Da Un Yoo Studio'] ], body: [
       'An open platform that brings housing and start-ups together. Centred on continuous circulation and an arcade, the project builds an urban scene where work, living and daily life intersect.',
       'By lifting and carving out the mass, pedestrian flow is drawn into the site, while the residential units above coexist within one skyline.',
       'The building sits at the centre of the Youth Start-up Axis, between the corner building on the V-shaped site and the open building next to the department store. Rather than an isolated icon, it is an experiential node that completes the axis.',
