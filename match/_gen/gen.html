@@ -63,7 +63,7 @@ window.META={
  lines:{x:[[P([-5,0,6]),P([1,0,6])],[P([-3,0,2]),P([4,0,2])]],
         z:[[P([-1,0,8]),P([-1,0,3])],[P([3,0,6]),P([3,0,1])]]},
  origin:P([0,0,0]),camH:1.6,trueF:f,
- mask:[[-4.5,4.5,.21,2.7],[-1.5,3,.072,5.05]].map(([x,z,r,h])=>{const rt=new THREE.Vector3().crossVectors(new THREE.Vector3(x,0,z).sub(cam.position).setY(0).normalize(),new THREE.Vector3(0,1,0)).multiplyScalar(r*1.15);
+ mask:[[-4.5,4.5,.165,2.7],[-1.5,3,.072,5.05]].map(([x,z,r,h])=>{const rt=new THREE.Vector3().crossVectors(new THREE.Vector3(x,0,z).sub(cam.position).setY(0).normalize(),new THREE.Vector3(0,1,0)).multiplyScalar(r*1.15);
    return [P([x-rt.x,-.05,z-rt.z]),P([x+rt.x,-.05,z+rt.z]),P([x+rt.x,h,z+rt.z]),P([x-rt.x,h,z-rt.z])];})};
 window.IMG=r.domElement.toDataURL('image/jpeg',.9);
 window.DONE=true;
