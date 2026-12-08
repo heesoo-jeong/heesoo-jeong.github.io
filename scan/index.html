@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>모형 스캔 뷰어 — Heesoo Jeong</title>
+<meta name="description" content="손으로 만든 건축 모형을 폰으로 스캔해서 웹에서 돌려 보는 3D 뷰어">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ece7dc'/%3E%3Cpath d='M8 23V13l8-4 8 4v10l-8 4z' fill='none' stroke='%23333' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M8 13l8 4 8-4M16 17v10' fill='none' stroke='%23333' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+  :root{--bg:#ece7dc;--ink:#1d1e21;--muted:#6d6b66;--panel:rgba(250,248,243,.86);--line:rgba(0,0,0,.1);--on:#1d1e21;--onInk:#f6f4ef;--shadow:0 8px 28px rgba(0,0,0,.12),0 0 0 1px rgba(0,0,0,.06)}
+  body.dark{--ink:#ecebe6;--muted:#8c8f97;--panel:rgba(26,28,34,.86);--line:rgba(255,255,255,.1);--on:#ecebe6;--onInk:#121418;--shadow:0 8px 28px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  canvas{display:block;touch-action:none}
+  #app{position:fixed;inset:0}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  label.btn{cursor:pointer}
+  .pill{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:12px;box-shadow:var(--shadow);padding:4px;display:flex;gap:2px;align-items:center}
+  .b{height:32px;padding:0 11px;border-radius:8px;font-size:12.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+  .b:hover{background:var(--line)}
+  .b.on{background:var(--on);color:var(--onInk)}
+  .b:disabled{opacity:.35;cursor:default;background:none}
+  .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+  #top{position:fixed;top:14px;left:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
+  #top .grow{flex:1}
+  #brand{font-size:12px;line-height:1.45;padding:6px 12px}
+  #brand b{font-weight:650;letter-spacing:-.01em}
+  #brand span{color:var(--muted)}
+  #panel{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(760px,calc(100% - 28px));
+    background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px;display:grid;gap:8px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .row>.lbl{font-size:11.5px;color:var(--muted);min-width:54px}
+  .sl{display:flex;align-items:center;gap:8px;flex:1;min-width:180px;font-size:12px}
+  .sl input{flex:1}
+  .sl output{min-width:38px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+  input[type=range]{accent-color:var(--on);height:20px}
+  #drop{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
+  #drop .card{pointer-events:auto;text-align:center;max-width:440px;padding:28px 26px;border-radius:18px;background:var(--panel);box-shadow:var(--shadow);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  #drop h1{margin:0 0 8px;font-size:22px;letter-spacing:-.03em}
+  #drop p{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.55}
+  #drop .acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .cta{height:38px;padding:0 16px;border-radius:10px;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center}
+  .cta.pri{background:var(--on);color:var(--onInk)}
+  .cta.sec{box-shadow:inset 0 0 0 1px var(--line)}
+  #drop small{display:block;margin-top:14px;font-size:11.5px;color:var(--muted)}
+  body.dragging #app{outline:3px dashed var(--on);outline-offset:-12px}
+  #help{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.25);z-index:5}
+  #help.show{display:grid}
+  #help .card{width:min(520px,calc(100% - 28px));max-height:calc(100% - 40px);overflow:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px;box-shadow:var(--shadow);padding:22px 24px;font-size:13.5px;line-height:1.6}
+  #help h2{margin:0 0 10px;font-size:18px;letter-spacing:-.02em}
+  #help ol{padding-left:20px;margin:0 0 12px}
+  #help li{margin-bottom:8px}
+  #help code{font-size:12px;background:var(--line);padding:1px 5px;border-radius:5px}
+  #help .muted{color:var(--muted);font-size:12.5px}
+  #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--on);color:var(--onInk);font-size:12.5px;padding:8px 14px;border-radius:9px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6;max-width:calc(100% - 28px);text-align:center}
+  #toast.show{opacity:1}
+  #progress{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:13px;color:var(--muted);display:none}
+  body.loading #progress{display:block}
+  .hidden{display:none!important}
+  /* embed: only the model, a quiet hint, and auto-rotate */
+  body.embed #top,body.embed #panel,body.embed #drop{display:none!important}
+  #hint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);font-size:11px;color:var(--muted);opacity:.85;pointer-events:none;display:none}
+  body.embed #hint{display:block}
+  @media (max-width:640px){#brand span{display:none}.b{padding:0 9px}}
+</style>
+<script>/* GoatCounter: count only top-level visits, not pages shown inside the portfolio's iframes */if(window.top===window){var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://heesoojeong.goatcounter.com/count";document.head.appendChild(g)}</script>
+</head>
+<body class="loading">
+<div id="app"></div>
+
+<div id="top">
+  <div class="pill" id="brand"><div><b>모형 스캔 뷰어</b><br><span>손모형을 폰으로 찍어서 웹 3D로</span></div></div>
+  <div class="grow"></div>
+  <div class="pill">
+    <label class="b btn" title="스캔 파일 열기">열기<input id="file" type="file" accept=".spz,.ply,.splat,.ksplat,.sog,.glb,.gltf,.obj" hidden></label>
+    <button class="b" id="sample">예시</button>
+    <button class="b" id="helpBtn">스캔하는 법</button>
+  </div>
+  <div class="pill" id="bgSeg" role="group" aria-label="배경">
+    <button class="b on" data-bg="paper">종이</button><button class="b" data-bg="white">흰색</button><button class="b" data-bg="dark">어둠</button>
+  </div>
+</div>
+
+<div id="panel" class="hidden">
+  <div class="row">
+    <span class="lbl">방향</span>
+    <div class="pill" style="box-shadow:none;background:none;padding:0">
+      <button class="b" id="flip" title="위아래가 뒤집혀 있으면">위아래 뒤집기</button>
+      <button class="b" id="tiltX" title="X축으로 90° 세우기/눕히기">세우기 90°</button>
+      <button class="b" id="tiltZ" title="Z축으로 90° 돌리기">옆으로 90°</button>
+      <button class="b" id="spinY" title="정면 바꾸기">정면 45°</button>
+    </div>
+  </div>
+  <div class="row" id="cropRow">
+    <span class="lbl">자르기</span>
+    <div class="sl" id="radiusWrap" title="모형 바깥(책상, 방)을 둥글게 잘라내요"><span>범위</span><input id="radius" type="range" min="0.05" max="1.5" step="0.01" value="1.5"><output id="radiusOut">끔</output></div>
+    <div class="sl" title="바닥(책상 면)을 아래에서부터 잘라내요"><span>바닥</span><input id="floor" type="range" min="-0.6" max="0.6" step="0.005" value="-0.6"><output id="floorOut">끔</output></div>
+  </div>
+  <div class="row">
+    <span class="lbl">보기</span>
+    <button class="b on" id="spin">자동 회전</button>
+    <button class="b" id="fit">다시 맞추기</button>
+    <span class="sep"></span>
+    <button class="b" id="shot">PNG 저장</button>
+    <button class="b" id="link">링크·임베드 복사</button>
+  </div>
+</div>
+
+<div id="drop">
+  <div class="card">
+    <h1>모형 스캔을 여기 놓아 주세요</h1>
+    <p>폰 스캔 앱에서 내보낸 파일을 화면에 끌어다 놓으면<br>돌려 보고, 책상을 잘라 내고, 사진으로 저장할 수 있어요.</p>
+    <div class="acts">
+      <label class="cta pri btn">파일 열기<input id="file2" type="file" accept=".spz,.ply,.splat,.ksplat,.sog,.glb,.gltf,.obj" hidden></label>
+      <button class="cta sec" id="sample2">예시 모형 보기</button>
+      <button class="cta sec" id="helpBtn2">스캔하는 법</button>
+    </div>
+    <small>Gaussian splat: .spz .ply .splat .ksplat .sog · 메시: .glb .gltf .obj</small>
+  </div>
+</div>
+
+<div id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="card">
+    <h2 id="helpTitle">폰으로 모형 스캔하기</h2>
+    <ol>
+      <li><b>자리 잡기.</b> 모형을 그림자가 약한 밝은 곳에 두고, 주변에 무늬 있는 물건(신문, 책)을 몇 개 두면 앱이 위치를 더 잘 잡아요. 반짝이는 아크릴은 잘 안 찍혀요.</li>
+      <li><b>찍기.</b> 무료 앱 <b>Scaniverse</b>(iOS·Android)에서 <i>Splat</i> 모드로, 모형을 중심에 두고 천천히 두 바퀴 돌아요. 한 바퀴는 눈높이, 한 바퀴는 위에서 내려다보며. 1–2분이면 충분해요.</li>
+      <li><b>내보내기.</b> 처리가 끝나면 공유 → <code>SPZ</code>(가볍고 예쁨) 또는 <code>PLY</code>로 내보내요. 메시가 필요하면 <code>GLB</code>.</li>
+      <li><b>여기서 다듬기.</b> 파일을 끌어다 놓고, 뒤집혀 있으면 <i>위아래 뒤집기</i>, 책상은 <i>범위</i>와 <i>바닥</i> 슬라이더로 잘라내요. <i>PNG 저장</i>으로 투시 사진을 뽑을 수 있어요.</li>
+      <li><b>포트폴리오에 넣기.</b> 파일을 저장소의 <code>assets/scans/</code>에 올리고 <code>/scan/?src=../assets/scans/파일.spz</code>로 열면, <i>링크·임베드 복사</i>가 자르기·방향까지 담긴 iframe 코드를 만들어 줘요.</li>
+    </ol>
+    <p class="muted">파일은 브라우저 안에서만 열려요. 어디에도 올라가지 않아요.<br>Polycam, KIRI Engine 같은 다른 스캔 앱에서 내보낸 PLY/GLB도 열려요.</p>
+    <div style="text-align:right"><button class="cta pri" id="helpClose">닫기</button></div>
+  </div>
+</div>
+
+<div id="progress">불러오는 중…</div>
+<div id="hint">드래그해서 돌려 보기</div>
+<div id="toast"></div>
+
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const EMBED = params.get('embed') === '1';
+if (EMBED) document.body.classList.add('embed');
+
+/* ---------- three ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
+$('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.005, 200);
+camera.position.set(0.9, 0.6, 0.9);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.8;
+controls.addEventListener('start', () => { if (EMBED) controls.autoRotate = false; });
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.18 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+ground.visible = false;
+scene.add(ground);
+
+/* ---------- state ---------- */
+// holder: orientation the user picks; inner: centering offset; model: the loaded thing
+const holder = new THREE.Group(); scene.add(holder);
+const inner = new THREE.Group(); holder.add(inner);
+let model = null, kind = null, spark = null, Spark = null, edit = null, sdfSphere = null, sdfPlane = null;
+let unit = 1;                 // model size (radius) used to scale sliders
+let srcURL = params.get('src');
+const st = { rx: 0, rz: 0, ry: 0, r: null, f: null };
+const clipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+const BG = { paper: '#ece7dc', white: '#f7f6f2', dark: '#121418' };
+function setBg(name) {
+  document.body.classList.toggle('dark', name === 'dark');
+  document.documentElement.style.setProperty('--bg', BG[name]);
+  renderer.setClearColor(BG[name], 1);
+  ground.material.opacity = name === 'dark' ? 0.35 : 0.18;
+  document.querySelectorAll('#bgSeg .b').forEach(b => b.classList.toggle('on', b.dataset.bg === name));
+}
+setBg(params.get('bg') in BG ? params.get('bg') : 'paper');
+
+/* ---------- loading ---------- */
+const SPLAT_EXT = ['spz', 'splat', 'ksplat', 'sog'];
+const extOf = name => (name.split('?')[0].split('.').pop() || '').toLowerCase();
+
+async function loadSpark() {
+  if (Spark) return Spark;
+  Spark = await import('./lib/spark.module.min.js');
+  spark = new Spark.SparkRenderer({ renderer });
+  scene.add(spark);
+  return Spark;
+}
+
+function isSplatPly(bytes) {
+  const head = new TextDecoder().decode(new Uint8Array(bytes, 0, Math.min(4096, bytes.byteLength)));
+  return /property\s+float\s+(f_dc_0|scale_0|opacity)/.test(head);
+}
+
+function clearModel() {
+  if (model) { inner.remove(model); model.traverse?.(o => { o.geometry?.dispose?.(); }); model.dispose?.(); }
+  if (edit) { scene.remove(edit); edit = null; }
+  model = null; kind = null; ground.visible = false;
+}
+
+async function openBytes(bytes, name) {
+  document.body.classList.add('loading');
+  $('progress').textContent = '불러오는 중…';
+  try {
+    clearModel();
+    const ext = extOf(name);
+    if (SPLAT_EXT.includes(ext) || (ext === 'ply' && isSplatPly(bytes))) {
+      const { SplatMesh } = await loadSpark();
+      const mesh = new SplatMesh({ fileBytes: bytes, fileName: name });
+      await mesh.initialized;
+      model = mesh; kind = 'splat';
+    } else if (ext === 'glb' || ext === 'gltf') {
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
+      const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+      const gltf = await new Promise((res, rej) => loader.parse(bytes, '', res, rej));
+      model = gltf.scene; kind = 'mesh';
+    } else if (ext === 'obj') {
+      const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js');
+      model = new OBJLoader().parse(new TextDecoder().decode(bytes)); kind = 'mesh';
+    } else if (ext === 'ply') {
+      const { PLYLoader } = await import('three/addons/loaders/PLYLoader.js');
+      const geo = new PLYLoader().parse(bytes); geo.computeVertexNormals();
+      const hasColor = !!geo.attributes.color;
+      model = geo.index || geo.attributes.normal
+        ? new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: hasColor, color: hasColor ? 0xffffff : 0xe9e5dc, roughness: .85 }))
+        : new THREE.Points(geo, new THREE.PointsMaterial({ size: .004, vertexColors: hasColor }));
+      kind = 'mesh';
+    } else {
+      throw new Error('지원하지 않는 형식이에요: .' + ext);
+    }
+    if (kind === 'mesh') {
+      model.traverse(o => {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(m => { m.clippingPlanes = [clipPlane]; m.clipShadows = true; m.side = THREE.DoubleSide; });
+      });
+    }
+    inner.add(model);
+    applyOrientation(false);
+    measure();
+    if (kind === 'splat') makeSplatEdit();
+    applyCrop();
+    frame.first = true; frame();
+    $('drop').classList.add('hidden');
+    $('panel').classList.remove('hidden');
+    $('radiusWrap').style.opacity = kind === 'splat' ? 1 : .35;
+    $('radius').disabled = kind !== 'splat';
+  } catch (e) {
+    console.error(e);
+    toast(e.message || '파일을 열지 못했어요');
+  } finally {
+    document.body.classList.remove('loading');
+  }
+}
+
+async function openURL(url) {
+  document.body.classList.add('loading');
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status + '');
+    const total = +res.headers.get('content-length') || 0;
+    const reader = res.body.getReader(); const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      chunks.push(value); got += value.length;
+      if (total) $('progress').textContent = `불러오는 중… ${Math.round(got / total * 100)}%`;
+    }
+    const buf = new Uint8Array(got); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
+    await openBytes(buf.buffer, url);
+  } catch (e) {
+    document.body.classList.remove('loading');
+    toast('파일을 불러오지 못했어요 (' + url + ')');
+  }
+}
+
+function openFile(file) {
+  if (!file) return;
+  srcURL = null;
+  Object.assign(st, { rx: 0, rz: 0, ry: 0, r: null, f: null });
+  file.arrayBuffer().then(b => openBytes(b, file.name));
+}
+
+/* ---------- geometry helpers ---------- */
+// Robust bounds: scans have far-away floaters, so use percentiles of splat centers instead of the raw box.
+function robustBox() {
+  holder.updateMatrixWorld(true);
+  const m = model.matrixWorld;
+  if (kind === 'splat') {
+    const xs = [], ys = [], zs = [], v = new THREE.Vector3();
+    const n = model.packedSplats?.numSplats ?? 0;
+    const step = Math.max(1, Math.floor(n / 60000));
+    model.packedSplats.forEachSplat((i, center, scales, quat, opacity) => {
+      if (i % step || opacity < 0.2) return;
+      v.copy(center).applyMatrix4(m); xs.push(v.x); ys.push(v.y); zs.push(v.z);
+    });
+    const q = (a, p) => { a.sort((x, y) => x - y); return a[Math.floor((a.length - 1) * p)]; };
+    const lo = .03, hi = .97;
+    return new THREE.Box3(new THREE.Vector3(q(xs, lo), q(ys, lo), q(zs, lo)), new THREE.Vector3(q(xs, hi), q(ys, hi), q(zs, hi)));
+  }
+  return new THREE.Box3().setFromObject(model);
+}
+
+// center the model on the origin (x/z) and put its bottom on y=0
+function measure() {
+  inner.position.set(0, 0, 0);
+  const b = robustBox(), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+  inner.position.set(-c.x, -b.min.y, -c.z);
+  inner.position.applyQuaternion(holder.quaternion.clone().invert());
+  unit = Math.max(s.x, s.y, s.z) / 2 || 1;
+  // slider ranges in model units
+  $('radius').min = (unit * .1).toFixed(4); $('radius').max = (unit * 3).toFixed(4); $('radius').step = (unit / 200).toFixed(5);
+  $('floor').min = (-unit * .5).toFixed(4); $('floor').max = (unit * 1.2).toFixed(4); $('floor').step = (unit / 400).toFixed(5);
+  ground.scale.setScalar(unit * 12);
+  sun.position.set(unit * 3, unit * 5, unit * 2);
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -unit * 3; sc.right = sc.top = unit * 3; sc.near = .01; sc.far = unit * 20; sc.updateProjectionMatrix();
+  camera.near = unit / 200; camera.far = unit * 200; camera.updateProjectionMatrix();
+}
+
+// point the camera at what is still visible after cropping (percentiles, so stray splats don't count)
+function visibleBox() {
+  if (kind !== 'splat') {
+    const b = new THREE.Box3().setFromObject(model);
+    if (st.f != null) b.min.y = Math.max(b.min.y, st.f);
+    return b;
+  }
+  holder.updateMatrixWorld(true);
+  const m = model.matrixWorld, v = new THREE.Vector3(), c0 = new THREE.Vector3(0, unit * .5, 0);
+  const xs = [], ys = [], zs = [];
+  const n = model.packedSplats?.numSplats ?? 0, step = Math.max(1, Math.floor(n / 60000));
+  model.packedSplats.forEachSplat((i, center, scales, quat, opacity) => {
+    if (i % step || opacity < 0.2) return;
+    v.copy(center).applyMatrix4(m);
+    if (st.f != null && v.y < st.f) return;
+    if (st.r != null && v.distanceTo(c0) > st.r) return;
+    xs.push(v.x); ys.push(v.y); zs.push(v.z);
+  });
+  if (xs.length < 10) return robustBox();
+  const q = (a, p) => { a.sort((x, y) => x - y); return a[Math.floor((a.length - 1) * p)]; };
+  return new THREE.Box3(new THREE.Vector3(q(xs, .04), q(ys, .04), q(zs, .04)), new THREE.Vector3(q(xs, .96), q(ys, .96), q(zs, .96)));
+}
+
+function frame() {
+  const b = visibleBox(), c = b.getCenter(new THREE.Vector3());
+  const r = Math.max(b.getSize(new THREE.Vector3()).length() / 2, unit * .05);
+  const d = r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.05;
+  const dir = camera.position.clone().sub(controls.target);
+  if (dir.lengthSq() < 1e-9 || frame.first) { dir.set(.75, .55, .75); frame.first = false; }
+  controls.target.copy(c);
+  camera.position.copy(c).add(dir.normalize().multiplyScalar(d));
+  controls.update();
+}
+frame.first = true;
+
+function applyOrientation(remeasure = true) {
+  holder.rotation.set(0, 0, 0);
+  holder.rotateY(st.ry * Math.PI / 180);
+  holder.rotateX(st.rx * Math.PI / 180);
+  holder.rotateZ(st.rz * Math.PI / 180);
+  if (remeasure && model) { st.r = st.f = null; measure(); applyCrop(); frame.first = true; frame(); }
+}
+
+/* ---------- crop ---------- */
+function makeSplatEdit() {
+  const { SplatEdit, SplatEditSdf, SplatEditSdfType, SplatEditRgbaBlendMode } = Spark;
+  edit = new SplatEdit({ rgbaBlendMode: SplatEditRgbaBlendMode.MULTIPLY, sdfSmooth: 0, softEdge: 0 });
+  sdfSphere = new SplatEditSdf({ type: SplatEditSdfType.SPHERE, radius: 1e6, opacity: 0, invert: true });
+  sdfPlane = new SplatEditSdf({ type: SplatEditSdfType.PLANE, opacity: 0 });
+  sdfPlane.rotation.x = -Math.PI / 2; // local +z points up: everything below the plane is hidden
+  edit.addSdf(sdfSphere); edit.addSdf(sdfPlane);
+  scene.add(edit);
+}
+
+function applyCrop() {
+  const rMax = +$('radius').max, fMin = +$('floor').min;
+  if (st.r == null || st.r >= rMax) { st.r = null; $('radius').value = rMax; } else $('radius').value = st.r;
+  if (st.f == null || st.f <= fMin) { st.f = null; $('floor').value = fMin; } else $('floor').value = st.f;
+  $('radiusOut').textContent = st.r == null ? '끔' : (st.r / unit).toFixed(2);
+  $('floorOut').textContent = st.f == null ? '끔' : (st.f / unit).toFixed(2);
+  const floorY = st.f == null ? -1e6 : st.f;
+  if (kind === 'splat' && edit) {
+    sdfSphere.radius = st.r == null ? 1e6 : st.r;
+    sdfSphere.position.set(0, unit * .5, 0);
+    sdfPlane.position.set(0, floorY, 0);
+  }
+  clipPlane.constant = -floorY;
+  ground.position.y = st.f == null ? 0 : st.f;
+  ground.visible = kind === 'mesh';
+}
+$('radius').addEventListener('input', e => { st.r = +e.target.value; applyCrop(); });
+$('floor').addEventListener('input', e => { st.f = +e.target.value; applyCrop(); });
+
+/* ---------- UI ---------- */
+function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
+}
+$('file').addEventListener('change', e => openFile(e.target.files[0]));
+$('file2').addEventListener('change', e => openFile(e.target.files[0]));
+const openSample = () => { Object.assign(st, { rx: 0, rz: 0, ry: 0, r: null, f: null }); srcURL = 'samples/model.splat'; openURL(srcURL).then(() => toast('예시는 합성 데이터예요. 실제 스캔처럼 책상과 잡티가 있어요. 범위·바닥으로 잘라 보세요.', 4200)); };
+$('sample').onclick = $('sample2').onclick = openSample;
+$('helpBtn').onclick = $('helpBtn2').onclick = () => $('help').classList.add('show');
+$('helpClose').onclick = () => $('help').classList.remove('show');
+$('help').addEventListener('click', e => { if (e.target.id === 'help') $('help').classList.remove('show'); });
+document.querySelectorAll('#bgSeg .b').forEach(b => b.onclick = () => setBg(b.dataset.bg));
+$('flip').onclick = () => { st.rx = (st.rx + 180) % 360; applyOrientation(); };
+$('tiltX').onclick = () => { st.rx = (st.rx + 90) % 360; applyOrientation(); };
+$('tiltZ').onclick = () => { st.rz = (st.rz + 90) % 360; applyOrientation(); };
+$('spinY').onclick = () => { st.ry = (st.ry + 45) % 360; applyOrientation(); };
+$('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; $('spin').classList.toggle('on', controls.autoRotate); };
+$('fit').onclick = () => frame();
+$('shot').onclick = () => {
+  renderer.render(scene, camera);
+  renderer.domElement.toBlob(b => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+    a.download = 'model-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+  toast('PNG로 저장했어요');
+};
+function shareURL(embed) {
+  const u = new URL(location.href.split('#')[0].split('?')[0]);
+  u.searchParams.set('src', srcURL);
+  for (const k of ['rx', 'ry', 'rz']) if (st[k]) u.searchParams.set(k, st[k]);
+  if (st.r != null) u.searchParams.set('r', (st.r / unit).toFixed(3));
+  if (st.f != null) u.searchParams.set('f', (st.f / unit).toFixed(3));
+  const bg = document.querySelector('#bgSeg .b.on').dataset.bg; if (bg !== 'paper') u.searchParams.set('bg', bg);
+  if (embed) u.searchParams.set('embed', '1');
+  return u.toString();
+}
+$('link').onclick = async () => {
+  if (!srcURL) { toast('직접 연 파일은 링크가 없어요. 저장소 assets/scans/에 올린 뒤 ?src=로 열어 주세요. ("스캔하는 법" 5번)', 5000); return; }
+  const code = `<iframe src="${shareURL(true)}" title="모형 3D" style="width:100%;aspect-ratio:4/3;border:0" loading="lazy" allow="fullscreen"></iframe>`;
+  history.replaceState(null, '', shareURL(false));
+  try { await navigator.clipboard.writeText(code); toast('임베드 코드를 복사했어요. 주소창 링크도 지금 설정으로 바뀌었어요.'); }
+  catch { prompt('임베드 코드', code); }
+};
+addEventListener('keydown', e => { if (e.key === 'Escape') $('help').classList.remove('show'); });
+
+// drag & drop anywhere
+let dragDepth = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging'); openFile(e.dataTransfer.files[0]); });
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+/* ---------- start ---------- */
+if (srcURL) {
+  for (const k of ['rx', 'ry', 'rz']) st[k] = +params.get(k) || 0;
+  applyOrientation(false);
+  const r = params.get('r'), f = params.get('f');
+  openURL(srcURL).then(() => {
+    if (!model) return;
+    if (r != null) st.r = +r * unit;
+    if (f != null) st.f = +f * unit;
+    applyCrop(); frame.first = true; frame();
+  });
+} else {
+  document.body.classList.remove('loading');
+}
+</script>
+</body>
+</html>
