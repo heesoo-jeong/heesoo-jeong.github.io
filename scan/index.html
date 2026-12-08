@@ -65,7 +65,7 @@
   /* capture */
   #cap{position:fixed;inset:0;z-index:4;display:none;background:var(--bg)}
   #cap.show{display:block}
-  #capCanvas{position:absolute;inset:0;width:100%;height:100%;display:none;background:#000}
+  #capCanvas{position:absolute;inset:0;width:100%;height:100%;display:none;background:#000;object-fit:contain}
   #cap.training #capCanvas{display:block}
   #capCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 28px));background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px;box-shadow:var(--shadow);padding:22px 22px 18px;font-size:13.5px;line-height:1.55}
   #cap.training #capCard{top:auto;bottom:14px;transform:translateX(-50%)}
@@ -673,12 +673,13 @@ async function runScan(files) {
     if (gen !== capGen) return;
 
     // live preview: look through the photos' own viewpoints while it trains
+    // the canvas takes each photo's own size and CSS letterboxes it to the screen
     const cv = $('capCanvas');
-    cv.width = Math.round(innerWidth * Math.min(devicePixelRatio, 1.5)); cv.height = Math.round(innerHeight * Math.min(devicePixelRatio, 1.5));
+    const m0 = ses.trainer.camMeta[0]; cv.width = m0.w; cv.height = m0.h;
     $('cap').classList.add('training');
     ses.view.attach(cv);
     let ci = 0; const n = ses.trainer.camMeta.length;
-    const look = () => { if (!ses) return; ses.view.lookThrough(ci); ci = (ci + Math.max(1, Math.floor(n / 24))) % n; };
+    const look = () => { if (!ses) return; const m = ses.trainer.camMeta[ci]; if (cv.width !== m.w || cv.height !== m.h) { cv.width = m.w; cv.height = m.h; } ses.view.lookThrough(ci); ci = (ci + Math.max(1, Math.floor(n / 24))) % n; };
     look(); camTimer = setInterval(look, 1800);
     $('capFinish').classList.remove('hidden');
     step('train', '3D 학습 중', '', 0);
