@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site View — 실제 대지 투시</title>
+<meta name="description" content="실제 대지의 주변 건물과 지형을 불러와 내 3D 모델(.glb)을 놓고, 날짜별 햇빛과 그림자로 눈높이 투시샷을 저장하는 브라우저 도구.">
+<script>/* GoatCounter: count only top-level visits, not pages shown inside the portfolio's iframes */if(window.top===window){var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://heesoojeong.goatcounter.com/count";document.head.appendChild(g)}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Widgets/widgets.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+/*
+VOICE: 작업 도구. 조용하고 정확하게, 화면은 대지와 모델이 주인공.
+IDEA: 현장 답사용 측량 야장 — 지도 위에 얹힌 반투명 범례 패널.
+PICTURE: 전체 화면 3D 대지 뷰 자체.
+COLOUR/TYPE: 짙은 잉크 패널 #13242e, 측량 마젠타 #d6127e 포인트, Pretendard.
+LAYOUT: 뷰 풀블리드, 왼쪽 패널(모바일은 아래 시트), 상단 촬영 버튼.
+*/
+:root{--ink:#13242e;--panel:rgba(19,36,46,.92);--line:rgba(255,255,255,.12);--txt:#eef3f5;--mut:#9fb3bd;--acc:#d6127e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0d1c24;color:var(--txt);font:14px/1.5 Pretendard,system-ui,sans-serif;overflow:hidden}
+#view{position:absolute;inset:0}
+.cesium-viewer-bottom{left:auto;right:8px}
+#panel{position:absolute;top:12px;left:12px;bottom:12px;width:320px;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;backdrop-filter:blur(6px)}
+#panel header{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+#panel h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.01em}
+#panel header p{margin:2px 0 0;color:var(--mut);font-size:12.5px}
+#scroll{overflow-y:auto;padding:4px 16px 16px;flex:1}
+details{border-bottom:1px solid var(--line);padding:8px 0}
+summary{cursor:pointer;font-weight:600;padding:6px 0;list-style:none;display:flex;gap:8px;align-items:center}
+summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);transition:transform .15s}
+details[open] summary::before{transform:rotate(45deg)}
+label{display:block;color:var(--mut);font-size:12.5px;margin:8px 0 3px}
+input,select,button{font:inherit;font-size:14px;color:var(--txt)}
+input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],select{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-height:36px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=color]{width:44px;height:32px;border:0;background:none;padding:0}
+button{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:7px;padding:7px 11px;min-height:36px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.14)}
+button.pri{background:var(--acc);border-color:var(--acc);font-weight:600}
+button.on{outline:2px solid var(--acc)}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+.row>.n{flex:none}
+.val{color:var(--txt);font-variant-numeric:tabular-nums;float:right}
+.hint{color:var(--mut);font-size:12px;margin:6px 0 0}
+.chk{display:flex;gap:8px;align-items:center;color:var(--txt);font-size:13.5px;margin:8px 0}
+#status{position:absolute;left:50%;transform:translateX(-50%);top:12px;background:var(--panel);border:1px solid var(--line);padding:7px 14px;border-radius:20px;font-size:13px;max-width:min(560px,70vw);text-align:center;display:none}
+#mode{position:absolute;left:50%;transform:translateX(-50%);bottom:28px;background:var(--acc);padding:8px 16px;border-radius:20px;font-weight:600;display:none}
+#shots{position:absolute;right:12px;top:12px;display:flex;gap:6px}
+#shots button{background:var(--panel)}
+#shots button.pri{background:var(--acc)}
+#gallery{position:absolute;right:12px;top:60px;width:220px;max-height:calc(100% - 120px);overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+#gallery figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px}
+#gallery img{width:100%;display:block;border-radius:4px}
+#gallery figcaption{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);margin-top:4px}
+#gallery a{color:var(--txt)}
+@media(max-width:700px){#panel{top:auto;left:8px;right:8px;width:auto;height:46%}#gallery{display:none}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<aside id="panel" aria-label="설정">
+  <header><h1>Site View</h1><p>실제 대지에 내 모델을 놓고 투시샷 뽑기</p></header>
+  <div id="scroll">
+    <details open><summary>1 · 대지 위치</summary>
+      <label for="q">주소나 장소 검색</label>
+      <div class="row"><input id="q" type="text" placeholder="예: 이화여대 ECC" autocomplete="off"><button class="n" id="qGo">이동</button></div>
+      <label>또는 좌표 (위도, 경도)</label>
+      <div class="row"><input id="lat" type="number" step="0.00001" value="37.56186"><input id="lon" type="number" step="0.00001" value="126.94680"><button class="n" id="llGo">이동</button></div>
+      <p class="hint">모델을 놓은 뒤에는 이 좌표가 대지 기준점이 됩니다.</p>
+    </details>
+
+    <details open><summary>2 · 주변 데이터</summary>
+      <label for="src">주변 건물</label>
+      <select id="src">
+        <option value="osm">OSM 매스 모형 (키 없이 무료)</option>
+        <option value="ionosm">Cesium OSM Buildings (ion 토큰)</option>
+        <option value="google">구글 실사 3D (Google 키 또는 ion 토큰)</option>
+        <option value="none">없음</option>
+      </select>
+      <label for="img">바닥 영상</label>
+      <select id="img">
+        <option value="esri">위성사진 (Esri)</option>
+        <option value="vworld">위성사진 (브이월드 키)</option>
+        <option value="osm">일반 지도 (OSM)</option>
+        <option value="white">흰 바닥 (모형 느낌)</option>
+      </select>
+      <label for="radius">불러올 반경 <span class="val" id="radiusV">400 m</span></label>
+      <input id="radius" type="range" min="100" max="1200" step="50" value="400">
+      <div class="row"><span class="n" style="color:var(--mut);font-size:12.5px">매스 색</span><input class="n" id="massColor" type="color" value="#ecebe6"><button id="load" class="pri">주변 불러오기</button></div>
+      <p class="hint" id="srcHint">OSM 매스는 오픈스트리트맵 건물 윤곽과 층수로 만든 흰 매스입니다.</p>
+      <details><summary>API 키 (선택)</summary>
+        <label for="ionTok">Cesium ion 토큰 — 지형, 구글 3D, OSM 빌딩</label>
+        <input id="ionTok" type="password" placeholder="ion.cesium.com 무료 가입 후 발급">
+        <label for="gKey">Google Maps API 키 — 실사 3D</label>
+        <input id="gKey" type="password" placeholder="Map Tiles API 사용 설정된 키">
+        <label for="vKey">브이월드 키 — 국내 위성사진</label>
+        <input id="vKey" type="password" placeholder="vworld.kr 오픈API 인증키">
+        <label class="chk"><input id="terrain" type="checkbox"> 실제 지형 사용 (ion 토큰 필요)</label>
+        <p class="hint">키는 이 브라우저에만 저장됩니다. 구글 실사 3D는 한국 대부분이 평면 사진으로만 나와서 해외 대지에서 효과가 큽니다.</p>
+      </details>
+    </details>
+
+    <details open><summary>3 · 내 모델</summary>
+      <label for="file">.glb 파일 (라이노·스케치업·블렌더에서 glTF 바이너리로 내보내기)</label>
+      <input id="file" type="file" accept=".glb,.gltf,model/gltf-binary">
+      <div class="row" style="margin-top:8px"><button id="pickSite">지도에서 위치 찍기</button><button id="demo" class="n">예시 매스</button></div>
+      <label for="unit">모델 단위</label>
+      <select id="unit"><option value="1">미터 (m)</option><option value="0.01">센티미터 (cm)</option><option value="0.001">밀리미터 (mm)</option><option value="0.0254">인치</option></select>
+      <label for="axis">위쪽 축</label>
+      <select id="axis"><option value="Y">Y-up (glTF 표준)</option><option value="Z">Z-up (라이노 원본 좌표)</option></select>
+      <label for="head">회전 <span class="val" id="headV">0°</span></label>
+      <input id="head" type="range" min="-180" max="180" step="1" value="0">
+      <label for="elev">높이 보정 <span class="val" id="elevV">0.0 m</span></label>
+      <input id="elev" type="range" min="-20" max="20" step="0.1" value="0">
+      <div class="row"><label class="n" style="margin:0">미세 이동 (m)</label><button class="n" data-nudge="0,1">북</button><button class="n" data-nudge="0,-1">남</button><button class="n" data-nudge="-1,0">서</button><button class="n" data-nudge="1,0">동</button></div>
+      <label class="chk"><input id="center" type="checkbox" checked> 모델 중심을 찍은 위치에 맞추기</label>
+    </details>
+
+    <details open><summary>4 · 대지 비우기</summary>
+      <p class="hint" style="margin-top:0">기존 건물을 지우고 내 모델만 남깁니다. 사각형은 모델 회전을 따라갑니다.</p>
+      <label class="chk"><input id="clip" type="checkbox" checked> 대지 영역의 기존 건물 지우기</label>
+      <label for="cw">가로 <span class="val" id="cwV">40 m</span></label>
+      <input id="cw" type="range" min="5" max="200" step="1" value="40">
+      <label for="cd">세로 <span class="val" id="cdV">40 m</span></label>
+      <input id="cd" type="range" min="5" max="200" step="1" value="40">
+      <label class="chk"><input id="showClip" type="checkbox"> 대지 경계선 보이기</label>
+    </details>
+
+    <details open><summary>5 · 날짜와 햇빛</summary>
+      <div class="row"><input id="date" type="date"><input id="time" type="time" step="300"></div>
+      <label for="tz">시간대</label>
+      <select id="tz"></select>
+      <label for="hour">시각 빠르게 <span class="val" id="hourV"></span></label>
+      <input id="hour" type="range" min="5" max="20" step="0.25" value="15">
+      <label class="chk"><input id="shadows" type="checkbox" checked> 그림자</label>
+      <label class="chk"><input id="ao" type="checkbox"> 앰비언트 오클루전 (구석 음영)</label>
+    </details>
+
+    <details open><summary>6 · 카메라와 투시샷</summary>
+      <div class="row"><button id="eye">눈높이 투시</button><button id="pickEye">서 있을 곳 찍기</button></div>
+      <div class="row" style="margin-top:6px"><button id="bird">조감</button><button id="level">수직 보정</button></div>
+      <label for="fov">화각 <span class="val" id="fovV">60°</span></label>
+      <input id="fov" type="range" min="20" max="100" step="1" value="60">
+      <label for="eyeH">눈높이 <span class="val" id="eyeHV">1.6 m</span></label>
+      <input id="eyeH" type="range" min="1" max="60" step="0.1" value="1.6">
+      <label for="dist">모델까지 거리 <span class="val" id="distV">60 m</span></label>
+      <input id="dist" type="range" min="10" max="400" step="5" value="60">
+      <label for="res">저장 해상도</label>
+      <select id="res"><option value="1">화면 그대로</option><option value="2" selected>2배</option><option value="3">3배</option></select>
+      <p class="hint">조작: 왼쪽 드래그 이동 · 오른쪽 드래그 줌 · Ctrl+드래그 회전. 촬영은 오른쪽 위 버튼.</p>
+    </details>
+  </div>
+</aside>
+<div id="shots"><button id="shot" class="pri">투시샷 저장</button></div>
+<div id="gallery" aria-label="저장한 투시샷"></div>
+<div id="status" role="status"></div>
+<div id="mode"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Cesium.js"></script>
+<script>
+{
+const C = Cesium;
+const $ = id => document.getElementById(id);
+const store = {get:k=>{try{return localStorage.getItem('sv.'+k)||''}catch(e){return ''}}, set:(k,v)=>{try{localStorage.setItem('sv.'+k,v)}catch(e){}}};
+['ionTok','gKey','vKey'].forEach(k=>{ $(k).value = store.get(k); $(k).addEventListener('change',()=>store.set(k,$(k).value.trim())); });
+C.Ion.defaultAccessToken = store.get('ionTok') || '';
+
+let statusT;
+function status(msg, ms=4000){ const s=$('status'); s.textContent=msg; s.style.display=msg?'block':'none'; clearTimeout(statusT); if(ms) statusT=setTimeout(()=>s.style.display='none',ms); }
+
+const viewer = new C.Viewer('view', {
+  baseLayer:false, baseLayerPicker:false, geocoder:false, homeButton:false, sceneModePicker:false,
+  navigationHelpButton:false, animation:false, timeline:false, fullscreenButton:false, infoBox:false,
+  selectionIndicator:false, shadows:true, terrainShadows:C.ShadowMode.ENABLED,
+  contextOptions:{webgl:{preserveDrawingBuffer:true}}, msaaSamples:4
+});
+const scene = viewer.scene;
+scene.globe.enableLighting = true;
+scene.globe.depthTestAgainstTerrain = true;
+scene.highDynamicRange = false;
+viewer.shadowMap.size = 4096;
+viewer.shadowMap.softShadows = true;
+viewer.shadowMap.maximumDistance = 1500;
+scene.postProcessStages.fxaa.enabled = true;
+viewer.clock.shouldAnimate = false;
+
+// ---------- imagery ----------
+function setImagery(){
+  const v=$('img').value; viewer.imageryLayers.removeAll();
+  scene.globe.baseColor = C.Color.fromCssColorString('#e9e7e1');
+  let p=null;
+  if(v==='esri') p=new C.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:'Imagery © Esri, Maxar, Earthstar Geographics'});
+  if(v==='osm') p=new C.UrlTemplateImageryProvider({url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',maximumLevel:19,credit:'© OpenStreetMap contributors'});
+  if(v==='vworld'){ const k=$('vKey').value.trim(); if(!k){status('브이월드 키를 먼저 넣어 주세요 (2 · API 키)'); $('img').value='esri'; return setImagery();}
+    p=new C.UrlTemplateImageryProvider({url:`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(k)}/Satellite/{z}/{y}/{x}.jpeg`,maximumLevel:19,credit:'© 브이월드 (국토교통부)'}); }
+  if(p) viewer.imageryLayers.addImageryProvider(p);
+}
+$('img').addEventListener('change',setImagery);
+setImagery();
+
+async function setTerrain(){
+  if($('terrain').checked){
+    if(!C.Ion.defaultAccessToken){status('지형은 Cesium ion 토큰이 필요해요'); $('terrain').checked=false; return;}
+    try{ viewer.terrainProvider = await C.createWorldTerrainAsync(); status('실제 지형 켬'); }catch(e){status('지형 불러오기 실패: '+e.message,8000);}
+  } else viewer.terrainProvider = new C.EllipsoidTerrainProvider();
+}
+$('terrain').addEventListener('change',setTerrain);
+$('ionTok').addEventListener('change',()=>{C.Ion.defaultAccessToken=$('ionTok').value.trim();});
+
+// ---------- site state ----------
+const site = {lon:126.94680, lat:37.56186, h:0, heading:0, elev:0, model:null, url:null, isDemo:false, offset:[0,0]};
+function sitePos(dz=0){ return C.Cartesian3.fromDegrees(site.lon, site.lat, site.h + site.elev + dz); }
+function enuToLL(e,n){ // metres east/north from site -> lon/lat
+  const m=C.Transforms.eastNorthUpToFixedFrame(sitePos(-site.elev));
+  const p=C.Matrix4.multiplyByPoint(m,new C.Cartesian3(e,n,0),new C.Cartesian3());
+  const c=C.Cartographic.fromCartesian(p); return [C.Math.toDegrees(c.longitude),C.Math.toDegrees(c.latitude)];
+}
+function flyTo(lon,lat,h=0){
+  site.lon=lon; site.lat=lat; site.h=h; $('lat').value=lat.toFixed(6); $('lon').value=lon.toFixed(6);
+  viewer.camera.flyTo({destination:C.Cartesian3.fromDegrees(lon,lat-0.0042,520),orientation:{heading:0,pitch:C.Math.toRadians(-38),roll:0},duration:1.6});
+  updateModel(); updateClip(); if($('tz').options.length) guessTz();
+}
+
+async function geocode(){
+  const q=$('q').value.trim(); if(!q) return;
+  status('검색 중…',0);
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ko&q='+encodeURIComponent(q));
+    const j=await r.json(); if(!j.length){status('찾지 못했어요. 좌표로 넣어 보세요.');return;}
+    status(j[0].display_name,5000); flyTo(+j[0].lon,+j[0].lat); await groundHeight();
+  }catch(e){status('검색 실패: '+e.message,6000);}
+}
+$('qGo').onclick=geocode; $('q').addEventListener('keydown',e=>{if(e.key==='Enter')geocode();});
+$('llGo').onclick=async()=>{flyTo(+$('lon').value,+$('lat').value); await groundHeight();};
+
+async function groundHeight(){
+  const c=C.Cartographic.fromDegrees(site.lon,site.lat);
+  try{
+    if(tileset){ const [r]=await scene.sampleHeightMostDetailed([c],[siteObjects()].flat()); if(r&&isFinite(r.height)){site.h=r.height;} }
+    else if(!(viewer.terrainProvider instanceof C.EllipsoidTerrainProvider)){ const [r]=await C.sampleTerrainMostDetailed(viewer.terrainProvider,[c]); site.h=r.height||0; }
+    else site.h=0;
+  }catch(e){}
+  updateModel(); updateClip();
+}
+function siteObjects(){ const o=[]; if(site.model)o.push(site.model); if(clipEntity)o.push(clipEntity); return o; }
+
+// ---------- context: buildings ----------
+let osmPrim=null, osmData=[], tileset=null;
+async function clearContext(){
+  if(osmPrim){scene.primitives.remove(osmPrim); osmPrim=null;}
+  if(tileset){scene.primitives.remove(tileset); tileset=null;}
+  scene.globe.show=true;
+}
+$('src').addEventListener('change',()=>{
+  const h={osm:'OSM 매스는 오픈스트리트맵 건물 윤곽과 층수로 만든 흰 매스입니다. 높이 정보가 없는 건물은 9 m로 둡니다.',ionosm:'Cesium ion의 전 세계 OSM 건물. 토큰이 필요하고 넓은 범위가 한 번에 나옵니다.',google:'구글 실사 3D 메쉬. 해외 도시는 아주 사실적이고, 한국은 현재 대부분 평면 사진으로만 나옵니다.',none:'주변 건물 없이 바닥 영상만 씁니다.'};
+  $('srcHint').textContent=h[$('src').value];
+});
+$('radius').oninput=()=>$('radiusV').textContent=$('radius').value+' m';
+
+async function loadContext(){
+  await clearContext();
+  const src=$('src').value;
+  try{
+    if(src==='osm') await loadOSM();
+    else if(src==='ionosm'){
+      if(!C.Ion.defaultAccessToken) return status('Cesium ion 토큰이 필요해요 (2 · API 키)',6000);
+      tileset=await C.createOsmBuildingsAsync({style:new C.Cesium3DTileStyle({color:`color('${$('massColor').value}')`})});
+      tileset.shadows=C.ShadowMode.ENABLED; scene.primitives.add(tileset); status('Cesium OSM Buildings 불러옴');
+    } else if(src==='google'){
+      const key=$('gKey').value.trim();
+      if(!key && !C.Ion.defaultAccessToken) return status('Google 키나 Cesium ion 토큰이 필요해요',6000);
+      status('구글 실사 3D 불러오는 중…',0);
+      tileset=await C.createGooglePhotorealistic3DTileset(key?{key,onlyUsingWithGoogleGeocoder:true}:{onlyUsingWithGoogleGeocoder:true});
+      tileset.shadows=C.ShadowMode.ENABLED; scene.primitives.add(tileset); scene.globe.show=false;
+      status('구글 실사 3D 불러옴. 대지 높이를 맞추는 중…');
+      setTimeout(groundHeight,2500);
+    } else status('주변 건물 없음');
+  }catch(e){ status('불러오기 실패: '+(e.message||e),8000); console.error(e); }
+  updateClip();
+}
+$('load').onclick=loadContext;
+
+async function loadOSM(){
+  const r=+$('radius').value;
+  status(`OSM 건물 불러오는 중… (반경 ${r} m)`,0);
+  const q=`[out:json][timeout:40];(way["building"](around:${r},${site.lat},${site.lon});relation["building"]["type"="multipolygon"](around:${r},${site.lat},${site.lon}););out geom;`;
+  const res=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+  if(!res.ok) throw new Error('Overpass '+res.status+' (잠시 후 다시 시도)');
+  const j=await res.json();
+  osmData=[];
+  for(const el of j.elements){
+    const t=el.tags||{};
+    let rings=[];
+    if(el.type==='way'&&el.geometry) rings=[el.geometry];
+    else if(el.type==='relation') rings=(el.members||[]).filter(m=>m.role==='outer'&&m.geometry).map(m=>m.geometry);
+    let h=parseFloat(t.height), lv=parseFloat(t['building:levels']);
+    if(!isFinite(h)) h=isFinite(lv)?lv*3.3+1:9;
+    let mh=parseFloat(t.min_height); if(!isFinite(mh)){const ml=parseFloat(t['building:min_level']); mh=isFinite(ml)?ml*3.3:0;}
+    for(const g of rings){ if(g.length<4) continue;
+      let cx=0,cy=0; g.forEach(p=>{cx+=p.lon;cy+=p.lat}); cx/=g.length; cy/=g.length;
+      osmData.push({pts:g.flatMap(p=>[p.lon,p.lat]),h,mh,cx,cy,base:0});
+    }
+  }
+  if(!(viewer.terrainProvider instanceof C.EllipsoidTerrainProvider) && osmData.length){
+    const cs=osmData.map(b=>C.Cartographic.fromDegrees(b.cx,b.cy));
+    await C.sampleTerrainMostDetailed(viewer.terrainProvider,cs);
+    cs.forEach((c,i)=>osmData[i].base=c.height||0);
+  }
+  buildOSM();
+  status(`건물 ${osmData.length}동 불러옴 · © OpenStreetMap contributors`,5000);
+}
+function insideClip(lon,lat){
+  if(!$('clip').checked) return false;
+  const m=C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(site.lon,site.lat,0));
+  const inv=C.Matrix4.inverseTransformation(m,new C.Matrix4());
+  const p=C.Matrix4.multiplyByPoint(inv,C.Cartesian3.fromDegrees(lon,lat,0),new C.Cartesian3());
+  const a=-C.Math.toRadians(site.heading), x=p.x*Math.cos(a)-p.y*Math.sin(a), y=p.x*Math.sin(a)+p.y*Math.cos(a);
+  return Math.abs(x)<=+$('cw').value/2 && Math.abs(y)<=+$('cd').value/2;
+}
+function buildOSM(){
+  if(osmPrim){scene.primitives.remove(osmPrim); osmPrim=null;}
+  if(!osmData.length) return;
+  const col=C.Color.fromCssColorString($('massColor').value);
+  const inst=[];
+  for(const b of osmData){
+    if(insideClip(b.cx,b.cy)) continue;
+    try{
+      inst.push(new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(b.pts)),height:b.base+b.mh,extrudedHeight:b.base+b.h,vertexFormat:C.PerInstanceColorAppearance.VERTEX_FORMAT}),attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(col)}}));
+    }catch(e){}
+  }
+  osmPrim=scene.primitives.add(new C.Primitive({geometryInstances:inst,appearance:new C.PerInstanceColorAppearance({translucent:false}),shadows:C.ShadowMode.ENABLED}));
+}
+$('massColor').addEventListener('change',()=>{ if(osmPrim) buildOSM(); if(tileset && $('src').value==='ionosm') tileset.style=new C.Cesium3DTileStyle({color:`color('${$('massColor').value}')`}); });
+
+// ---------- clip ----------
+let clipEntity=null;
+function clipCorners(){
+  const w=+$('cw').value/2, d=+$('cd').value/2, a=C.Math.toRadians(site.heading);
+  return [[-w,-d],[w,-d],[w,d],[-w,d]].map(([x,y])=>{ const e=x*Math.cos(a)+y*Math.sin(a), n=-x*Math.sin(a)+y*Math.cos(a); return enuToLL(e,n); });
+}
+function updateClip(){
+  const ll=clipCorners();
+  if(tileset){
+    tileset.clippingPolygons = $('clip').checked ? new C.ClippingPolygonCollection({polygons:[new C.ClippingPolygon({positions:C.Cartesian3.fromDegreesArray(ll.flat())})]}) : undefined;
+  }
+  if(osmPrim||osmData.length) buildOSM();
+  if(clipEntity){viewer.entities.remove(clipEntity); clipEntity=null;}
+  if($('showClip').checked){
+    clipEntity=viewer.entities.add({polyline:{positions:C.Cartesian3.fromDegreesArray([...ll,ll[0]].flat()),width:3,material:C.Color.fromCssColorString('#d6127e'),clampToGround:true}});
+  }
+}
+['cw','cd'].forEach(id=>$(id).oninput=()=>{$(id+'V').textContent=$(id).value+' m'; clearTimeout(updateClip.t); updateClip.t=setTimeout(updateClip,120);});
+['clip','showClip'].forEach(id=>$(id).onchange=updateClip);
+
+// ---------- model ----------
+function modelMatrix(){
+  const s=+$('unit').value;
+  const hpr=new C.HeadingPitchRoll(C.Math.toRadians(site.heading),0,0);
+  const base=C.Transforms.headingPitchRollToFixedFrame(sitePos(),hpr);
+  const off=C.Matrix4.fromTranslation(new C.Cartesian3(-site.offset[0],-site.offset[1],0));
+  const sc=C.Matrix4.fromUniformScale(s);
+  return C.Matrix4.multiply(base,C.Matrix4.multiply(off,sc,new C.Matrix4()),new C.Matrix4());
+}
+function updateModel(){ if(site.model) site.model.modelMatrix=modelMatrix(); }
+async function loadModel(url, isDemo){
+  if(site.model){scene.primitives.remove(site.model); site.model=null;}
+  site.offset=[0,0];
+  status('모델 불러오는 중…',0);
+  try{
+    const m=await C.Model.fromGltfAsync({url,modelMatrix:modelMatrix(),shadows:C.ShadowMode.ENABLED,upAxis:$('axis').value==='Z'?C.Axis.Z:C.Axis.Y,forwardAxis:C.Axis.X});
+    site.model=scene.primitives.add(m);
+    m.readyEvent.addEventListener(()=>{
+      if($('center').checked && !isDemo){
+        // horizontal offset from model origin to bounding-sphere centre, in model-local metres
+        const inv=C.Matrix4.inverseTransformation(C.Transforms.headingPitchRollToFixedFrame(sitePos(),new C.HeadingPitchRoll(C.Math.toRadians(site.heading),0,0)),new C.Matrix4());
+        const c=C.Matrix4.multiplyByPoint(inv,m.boundingSphere.center,new C.Cartesian3());
+        site.offset=[c.x,c.y]; updateModel();
+      }
+      const r=m.boundingSphere.radius; status(`모델 놓음 · 크기 약 ${(r*2).toFixed(0)} m${r>2000?' — 너무 크면 단위를 mm로 바꿔 보세요':''}`,6000);
+      if(r*2 > +$('cw').value){ const v=Math.min(200,Math.ceil(r*2.2)); $('cw').value=v; $('cd').value=v; $('cwV').textContent=v+' m'; $('cdV').textContent=v+' m'; updateClip(); }
+    });
+  }catch(e){ status('모델을 열지 못했어요: '+e.message,8000); console.error(e); }
+}
+$('file').onchange=e=>{ const f=e.target.files[0]; if(!f) return; if(site.url) URL.revokeObjectURL(site.url); site.url=URL.createObjectURL(f); loadModel(site.url,false); };
+['unit','axis'].forEach(id=>$(id).onchange=()=>{ if(site.url) loadModel(site.url,site.isDemo); });
+$('head').oninput=()=>{ site.heading=+$('head').value; $('headV').textContent=site.heading+'°'; updateModel(); clearTimeout(updateClip.t); updateClip.t=setTimeout(updateClip,150); };
+$('elev').oninput=()=>{ site.elev=+$('elev').value; $('elevV').textContent=site.elev.toFixed(1)+' m'; updateModel(); };
+document.querySelectorAll('[data-nudge]').forEach(b=>b.onclick=()=>{ const [e,n]=b.dataset.nudge.split(',').map(Number); const [lo,la]=enuToLL(e,n); site.lon=lo; site.lat=la; $('lat').value=la.toFixed(6); $('lon').value=lo.toFixed(6); updateModel(); updateClip(); });
+
+// demo mass: an L-shaped 5-storey block built as a tiny glb in memory
+$('demo').onclick=()=>{ site.isDemo=true; $('unit').value='1'; $('axis').value='Y'; site.url=demoGlb(); loadModel(site.url,true); };
+function demoGlb(){
+  const boxes=[[-12,0,-8,12,18,8],[4,0,8,12,12,20],[-14,18,-10,14,18.6,10]];
+  const pos=[],nor=[],idx=[];
+  const faces=[[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]],[[-1,0,0],[[0,0,1],[0,1,1],[0,1,0],[0,0,0]]],[[0,1,0],[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]],[[0,-1,0],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]],[[0,0,1],[[1,0,1],[1,1,1],[0,1,1],[0,0,1]]],[[0,0,-1],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]]];
+  for(const [x0,y0,z0,x1,y1,z1] of boxes) for(const [n,vs] of faces){ const s=pos.length/3; for(const v of vs){pos.push(v[0]?x1:x0,v[1]?y1:y0,v[2]?z1:z0); nor.push(...n);} idx.push(s,s+1,s+2,s,s+2,s+3); }
+  const P=new Float32Array(pos),N=new Float32Array(nor),I=new Uint16Array(idx);
+  const pad=n=>(n+3)&~3, bl=pad(P.byteLength)+pad(N.byteLength)+pad(I.byteLength);
+  const mn=[0,1,2].map(k=>Math.min(...pos.filter((_,i)=>i%3===k))), mx=[0,1,2].map(k=>Math.max(...pos.filter((_,i)=>i%3===k)));
+  const json={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[{attributes:{POSITION:0,NORMAL:1},indices:2,material:0}]}],
+    materials:[{pbrMetallicRoughness:{baseColorFactor:[0.93,0.62,0.45,1],metallicFactor:0,roughnessFactor:0.8}}],
+    buffers:[{byteLength:bl}],bufferViews:[{buffer:0,byteOffset:0,byteLength:P.byteLength,target:34962},{buffer:0,byteOffset:pad(P.byteLength),byteLength:N.byteLength,target:34962},{buffer:0,byteOffset:pad(P.byteLength)+pad(N.byteLength),byteLength:I.byteLength,target:34963}],
+    accessors:[{bufferView:0,componentType:5126,count:pos.length/3,type:'VEC3',min:mn,max:mx},{bufferView:1,componentType:5126,count:nor.length/3,type:'VEC3'},{bufferView:2,componentType:5123,count:idx.length,type:'SCALAR'}]};
+  let js=new TextEncoder().encode(JSON.stringify(json)); const jl=pad(js.length); const jb=new Uint8Array(jl).fill(32); jb.set(js);
+  const bin=new Uint8Array(bl); bin.set(new Uint8Array(P.buffer),0); bin.set(new Uint8Array(N.buffer),pad(P.byteLength)); bin.set(new Uint8Array(I.buffer),pad(P.byteLength)+pad(N.byteLength));
+  const total=12+8+jl+8+bl, out=new DataView(new ArrayBuffer(total)); let o=0;
+  out.setUint32(o,0x46546C67,true);out.setUint32(o+4,2,true);out.setUint32(o+8,total,true);o=12;
+  out.setUint32(o,jl,true);out.setUint32(o+4,0x4E4F534A,true);o+=8; new Uint8Array(out.buffer,o,jl).set(jb);o+=jl;
+  out.setUint32(o,bl,true);out.setUint32(o+4,0x004E4942,true);o+=8; new Uint8Array(out.buffer,o,bl).set(bin);
+  return URL.createObjectURL(new Blob([out.buffer],{type:'model/gltf-binary'}));
+}
+
+// ---------- picking ----------
+let pickMode=null;
+const handler=new C.ScreenSpaceEventHandler(scene.canvas);
+function setPick(m){ pickMode=m; $('mode').style.display=m?'block':'none'; $('mode').textContent=m==='site'?'모델을 놓을 곳을 클릭하세요 (Esc 취소)':'서 있을 곳을 클릭하세요 (Esc 취소)'; $('pickSite').classList.toggle('on',m==='site'); $('pickEye').classList.toggle('on',m==='eye'); }
+$('pickSite').onclick=()=>setPick(pickMode==='site'?null:'site');
+$('pickEye').onclick=()=>setPick(pickMode==='eye'?null:'eye');
+document.addEventListener('keydown',e=>{if(e.key==='Escape')setPick(null);});
+function pickGround(px){
+  let p=null;
+  if(scene.pickPositionSupported){ const hidden=site.model&&site.model.show; if(site.model)site.model.show=false; scene.render(); p=scene.pickPosition(px); if(site.model)site.model.show=hidden; }
+  if(!C.defined(p)) p=viewer.camera.pickEllipsoid(px);
+  return C.defined(p)?C.Cartographic.fromCartesian(p):null;
+}
+handler.setInputAction(ev=>{
+  if(!pickMode) return;
+  const c=pickGround(ev.position); if(!c) return;
+  const lon=C.Math.toDegrees(c.longitude), lat=C.Math.toDegrees(c.latitude);
+  if(pickMode==='site'){ site.lon=lon; site.lat=lat; site.h=c.height; $('lat').value=lat.toFixed(6); $('lon').value=lon.toFixed(6); updateModel(); updateClip(); if(!site.model) status('위치 지정됨. 이제 .glb를 올리거나 예시 매스를 눌러 보세요.'); }
+  else { eyeAt(lon,lat,c.height); }
+  setPick(null);
+},C.ScreenSpaceEventType.LEFT_CLICK);
+
+// ---------- camera ----------
+$('fov').oninput=()=>{ $('fovV').textContent=$('fov').value+'°'; viewer.camera.frustum.fov=C.Math.toRadians(+$('fov').value); };
+$('eyeH').oninput=()=>$('eyeHV').textContent=(+$('eyeH').value).toFixed(1)+' m';
+$('dist').oninput=()=>$('distV').textContent=$('dist').value+' m';
+function lookFrom(dest, groundH){
+  const tgt=sitePos(Math.max(4, site.model? site.model.boundingSphere.radius*0.35 : 8));
+  const dir=C.Cartesian3.normalize(C.Cartesian3.subtract(tgt,dest,new C.Cartesian3()),new C.Cartesian3());
+  const enu=C.Transforms.eastNorthUpToFixedFrame(dest), inv=C.Matrix4.inverseTransformation(enu,new C.Matrix4());
+  const d=C.Matrix4.multiplyByPointAsVector(inv,dir,new C.Cartesian3());
+  const heading=Math.atan2(d.x,d.y), pitch=Math.asin(C.Math.clamp(d.z,-1,1));
+  viewer.camera.flyTo({destination:dest,orientation:{heading,pitch,roll:0},duration:1.2});
+}
+function eyeAt(lon,lat,h){ lookFrom(C.Cartesian3.fromDegrees(lon,lat,h+ +$('eyeH').value)); }
+$('eye').onclick=()=>{
+  const d=+$('dist').value, cam=C.Cartographic.fromCartesian(viewer.camera.positionWC);
+  // keep the current viewing side: approach the site from where the camera already is
+  const m=C.Transforms.eastNorthUpToFixedFrame(sitePos(-site.elev)), inv=C.Matrix4.inverseTransformation(m,new C.Matrix4());
+  const p=C.Matrix4.multiplyByPoint(inv,viewer.camera.positionWC,new C.Cartesian3()); let L=Math.hypot(p.x,p.y); if(L<1){p.x=0;p.y=-1;L=1;}
+  const [lo,la]=enuToLL(p.x/L*d,p.y/L*d);
+  lookFrom(C.Cartesian3.fromDegrees(lo,la,site.h+ +$('eyeH').value));
+};
+$('bird').onclick=()=>{ const d=+$('dist').value*2.2; const [lo,la]=enuToLL(-d*0.6,-d*0.8); lookFrom(C.Cartesian3.fromDegrees(lo,la,site.h+d*0.9)); };
+$('level').onclick=()=>viewer.camera.setView({orientation:{heading:viewer.camera.heading,pitch:0,roll:0}});
+
+// ---------- sun ----------
+const now=new Date(); const pad2=n=>String(n).padStart(2,'0');
+$('date').value=`${now.getFullYear()}-${pad2(now.getMonth()+1)}-${pad2(now.getDate())}`; $('time').value='15:00';
+for(let o=-12;o<=14;o++){ const op=document.createElement('option'); op.value=o; op.textContent='UTC'+(o>=0?'+':'')+o+(o===9?' (한국·일본)':''); $('tz').append(op); }
+$('tz').value='9';
+function guessTz(){ // rough guess from longitude; Korea/Japan forced to +9. The select lets the user correct it.
+  const kj = site.lon>124 && site.lon<146 && site.lat>24 && site.lat<46;
+  $('tz').value = String(kj ? 9 : Math.round(site.lon/15)); setSun();
+}
+function tzOffsetHours(){ return +$('tz').value; }
+function setSun(){
+  const [y,mo,d]=$('date').value.split('-').map(Number), [hh,mm]=($('time').value||'12:00').split(':').map(Number);
+  const utc=Date.UTC(y,mo-1,d,hh,mm)-tzOffsetHours()*3600e3;
+  viewer.clock.currentTime=C.JulianDate.fromDate(new Date(utc));
+  const hr=hh+mm/60; $('hour').value=hr; $('hourV').textContent=`${pad2(hh)}:${pad2(mm)}`;
+}
+$('date').onchange=setSun; $('time').onchange=setSun; $('tz').onchange=setSun;
+$('hour').oninput=()=>{ const v=+$('hour').value; $('time').value=`${pad2(Math.floor(v))}:${pad2(Math.round((v%1)*60))}`; setSun(); };
+setSun();
+$('shadows').onchange=()=>{viewer.shadows=$('shadows').checked;};
+$('ao').onchange=()=>{ const ao=scene.postProcessStages.ambientOcclusion; ao.enabled=$('ao').checked; ao.uniforms.intensity=2.5; ao.uniforms.lengthCap=0.3; ao.uniforms.stepSize=1.5; ao.uniforms.blurStepSize=0.86; };
+
+// ---------- screenshot ----------
+function waitTiles(){ return new Promise(res=>{ let n=0; const t=setInterval(()=>{ n++; const ok=scene.globe.tilesLoaded && (!tileset||tileset.tilesLoaded); if(ok||n>80){clearInterval(t);res();} },100); }); }
+$('shot').onclick=async()=>{
+  const btn=$('shot'); btn.disabled=true; btn.textContent='렌더링…';
+  const prevScale=viewer.resolutionScale;
+  try{
+    viewer.resolutionScale=+$('res').value*(window.devicePixelRatio||1)/(window.devicePixelRatio||1);
+    viewer.useBrowserRecommendedResolution=false;
+    await waitTiles(); scene.render(); await new Promise(r=>requestAnimationFrame(r)); scene.render();
+    const src=scene.canvas, out=document.createElement('canvas'); out.width=src.width; out.height=src.height;
+    const g=out.getContext('2d'); g.drawImage(src,0,0);
+    const credit=[$('src').value==='google'?'Map data ©Google':'',$('src').value.includes('osm')?'© OpenStreetMap contributors':'',$('img').value==='esri'?'Imagery © Esri':'',$('img').value==='vworld'?'© 브이월드':''].filter(Boolean).join('  ·  ');
+    if(credit){ const fs=Math.round(out.height/70); g.font=`${fs}px Pretendard, sans-serif`; g.fillStyle='rgba(0,0,0,.45)'; const w=g.measureText(credit).width; g.fillRect(out.width-w-fs*1.4,out.height-fs*1.9,w+fs*1.4,fs*1.9); g.fillStyle='#fff'; g.fillText(credit,out.width-w-fs*0.7,out.height-fs*0.6); }
+    const url=out.toDataURL('image/png');
+    const stamp=`${$('date').value} ${$('time').value}`;
+    const f=document.createElement('figure'); const img=document.createElement('img'); img.src=url; img.alt='투시샷 '+stamp;
+    const cap=document.createElement('figcaption'); const sp=document.createElement('span'); sp.textContent=`${out.width}×${out.height}`;
+    const a=document.createElement('a'); a.href=url; a.download=`siteview_${$('date').value}_${$('time').value.replace(':','')}.png`; a.textContent='PNG 저장';
+    cap.append(sp,a); f.append(img,cap); $('gallery').prepend(f);
+    a.click();
+    status('투시샷 저장됨. 오른쪽 목록에서 다시 받을 수 있어요.');
+  }catch(e){ status('저장 실패: '+e.message,8000); }
+  finally{ viewer.resolutionScale=prevScale; viewer.useBrowserRecommendedResolution=true; btn.disabled=false; btn.textContent='투시샷 저장'; }
+};
+
+// start
+flyTo(site.lon,site.lat);
+window.__sv={viewer,site,loadContext,osmData:()=>osmData}; // for debugging in the console
+}
+</script>
+</body>
+</html>
