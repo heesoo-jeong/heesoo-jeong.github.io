@@ -62,6 +62,37 @@
   body.embed #top,body.embed #panel,body.embed #drop{display:none!important}
   #hint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);font-size:11px;color:var(--muted);opacity:.85;pointer-events:none;display:none}
   body.embed #hint{display:block}
+  /* capture */
+  #cap{position:fixed;inset:0;z-index:4;display:none;background:var(--bg)}
+  #cap.show{display:block}
+  #capCanvas{position:absolute;inset:0;width:100%;height:100%;display:none;background:#000}
+  #cap.training #capCanvas{display:block}
+  #capCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 28px));background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px;box-shadow:var(--shadow);padding:22px 22px 18px;font-size:13.5px;line-height:1.55}
+  #cap.training #capCard{top:auto;bottom:14px;transform:translateX(-50%)}
+  #capCard h2{margin:0 0 6px;font-size:19px;letter-spacing:-.02em}
+  #capCard p{margin:0 0 14px;color:var(--muted)}
+  .bigs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .big{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;text-align:left}
+  .big:hover{background:var(--line)}
+  .big b{font-size:14px}
+  .big span{font-size:11.5px;color:var(--muted)}
+  .big.pri{background:var(--on);color:var(--onInk);box-shadow:none}
+  .big.pri span{color:inherit;opacity:.7}
+  .qrow{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-bottom:10px;flex-wrap:wrap}
+  .seg2{display:flex;background:var(--line);border-radius:9px;padding:3px}
+  .seg2 button{height:28px;padding:0 11px;border-radius:7px;font-size:12px;color:var(--muted)}
+  .seg2 button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+  .tips{font-size:12px;color:var(--muted);margin:0 0 12px;padding-left:18px}
+  .tips li{margin-bottom:3px}
+  #capStage{font-weight:650;font-size:14px}
+  #capSub{font-size:12px;color:var(--muted);min-height:18px}
+  .meter{height:4px;border-radius:3px;background:var(--line);overflow:hidden;margin:10px 0 12px}
+  .meter i{display:block;height:100%;width:0;background:var(--on);transition:width .3s}
+  .steps{display:flex;gap:6px;font-size:11px;color:var(--muted);margin-bottom:6px}
+  .steps span.on{color:var(--ink);font-weight:650}
+  .steps span.done{color:var(--ink)}
+  .capacts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+  #capErr{color:#b3452f;font-size:12.5px;margin:0 0 10px;display:none}
   @media (max-width:640px){#brand span{display:none}.b{padding:0 9px}}
 </style>
 <script>/* GoatCounter: count only top-level visits, not pages shown inside the portfolio's iframes */if(window.top===window){var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://heesoojeong.goatcounter.com/count";document.head.appendChild(g)}</script>
@@ -73,6 +104,7 @@
   <div class="pill" id="brand"><div><b>모형 스캔 뷰어</b><br><span>손모형을 폰으로 찍어서 웹 3D로</span></div></div>
   <div class="grow"></div>
   <div class="pill">
+    <button class="b on" id="scanBtn">스캔하기</button>
     <label class="b btn" title="스캔 파일 열기">열기<input id="file" type="file" accept=".spz,.ply,.splat,.ksplat,.sog,.glb,.gltf,.obj" hidden></label>
     <button class="b" id="sample">예시</button>
     <button class="b" id="helpBtn">스캔하는 법</button>
@@ -104,34 +136,61 @@
     <span class="sep"></span>
     <button class="b" id="shot">PNG 저장</button>
     <button class="b" id="link">링크·임베드 복사</button>
+    <button class="b hidden" id="savePly">스캔 파일 저장</button>
   </div>
 </div>
 
 <div id="drop">
   <div class="card">
-    <h1>모형 스캔을 여기 놓아 주세요</h1>
-    <p>폰 스캔 앱에서 내보낸 파일을 화면에 끌어다 놓으면<br>돌려 보고, 책상을 잘라 내고, 사진으로 저장할 수 있어요.</p>
+    <h1>모형을 여기서 바로 스캔해요</h1>
+    <p>폰으로 모형 주위를 한 바퀴 찍으면, 이 페이지가 사진에서 카메라 위치를 계산하고 3D로 만들어요. 서버 없이 이 브라우저 안에서만 돌아가요.</p>
     <div class="acts">
-      <label class="cta pri btn">파일 열기<input id="file2" type="file" accept=".spz,.ply,.splat,.ksplat,.sog,.glb,.gltf,.obj" hidden></label>
+      <button class="cta pri" id="scanBtn2">지금 스캔하기</button>
       <button class="cta sec" id="sample2">예시 모형 보기</button>
-      <button class="cta sec" id="helpBtn2">스캔하는 법</button>
+      <label class="cta sec btn">파일 열기<input id="file2" type="file" accept=".spz,.ply,.splat,.ksplat,.sog,.glb,.gltf,.obj" hidden></label>
     </div>
-    <small>Gaussian splat: .spz .ply .splat .ksplat .sog · 메시: .glb .gltf .obj</small>
+    <small>이미 있는 스캔 파일도 열려요: .spz .ply .splat .sog .glb .obj</small>
   </div>
 </div>
 
 <div id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="card">
-    <h2 id="helpTitle">폰으로 모형 스캔하기</h2>
+    <h2 id="helpTitle">모형 잘 찍는 법</h2>
     <ol>
-      <li><b>자리 잡기.</b> 모형을 그림자가 약한 밝은 곳에 두고, 주변에 무늬 있는 물건(신문, 책)을 몇 개 두면 앱이 위치를 더 잘 잡아요. 반짝이는 아크릴은 잘 안 찍혀요.</li>
-      <li><b>찍기.</b> 무료 앱 <b>Scaniverse</b>(iOS·Android)에서 <i>Splat</i> 모드로, 모형을 중심에 두고 천천히 두 바퀴 돌아요. 한 바퀴는 눈높이, 한 바퀴는 위에서 내려다보며. 1–2분이면 충분해요.</li>
-      <li><b>내보내기.</b> 처리가 끝나면 공유 → <code>SPZ</code>(가볍고 예쁨) 또는 <code>PLY</code>로 내보내요. 메시가 필요하면 <code>GLB</code>.</li>
-      <li><b>여기서 다듬기.</b> 파일을 끌어다 놓고, 뒤집혀 있으면 <i>위아래 뒤집기</i>, 책상은 <i>범위</i>와 <i>바닥</i> 슬라이더로 잘라내요. <i>PNG 저장</i>으로 투시 사진을 뽑을 수 있어요.</li>
-      <li><b>포트폴리오에 넣기.</b> 파일을 저장소의 <code>assets/scans/</code>에 올리고 <code>/scan/?src=../assets/scans/파일.spz</code>로 열면, <i>링크·임베드 복사</i>가 자르기·방향까지 담긴 iframe 코드를 만들어 줘요.</li>
+      <li><b>자리.</b> 모형을 그림자가 약한 밝은 곳에 두고, 바닥에 신문이나 무늬 있는 종이를 깔아요. 무늬가 있어야 사진끼리 위치를 맞춰요. 반짝이는 아크릴, 투명 재료는 잘 안 나와요.</li>
+      <li><b>찍기.</b> <i>스캔하기 → 영상 찍기</i>로 모형 주위를 천천히 돌아요. 한 바퀴는 눈높이, 한 바퀴는 위에서. 20–40초면 충분해요. 사진으로 찍을 땐 30–80장, 옆 사진과 절반 이상 겹치게.</li>
+      <li><b>기다리기.</b> 사진 읽기 → 위치 계산 → 3D 학습 순서로 진행돼요. 학습 중에도 모형이 점점 선명해지는 게 보여요. 만족스러우면 <i>여기서 완성</i>.</li>
+      <li><b>다듬기.</b> <i>범위</i>와 <i>바닥</i>으로 책상과 방을 잘라 내고, <i>PNG 저장</i>으로 투시 사진을 뽑아요.</li>
+      <li><b>포트폴리오에 넣기.</b> <i>스캔 파일 저장</i>으로 받은 파일을 저장소의 <code>assets/scans/</code>에 올리고 <code>/scan/?src=../assets/scans/파일.ply</code>로 열면, <i>링크·임베드 복사</i>가 iframe 코드를 만들어 줘요.</li>
     </ol>
-    <p class="muted">파일은 브라우저 안에서만 열려요. 어디에도 올라가지 않아요.<br>Polycam, KIRI Engine 같은 다른 스캔 앱에서 내보낸 PLY/GLB도 열려요.</p>
+    <p class="muted">WebGPU가 되는 최신 크롬, 엣지, 사파리(아이폰 포함)에서 돌아가요. 노트북/데스크톱이 폰보다 훨씬 빨라요. 사진은 어디에도 올라가지 않아요.<br>스캔 엔진: <a href="https://github.com/arrival-space/splat.js" target="_blank" rel="noopener">Splat.js</a> (MIT)</p>
     <div style="text-align:right"><button class="cta pri" id="helpClose">닫기</button></div>
+  </div>
+</div>
+
+<div id="cap" aria-label="스캔">
+  <canvas id="capCanvas"></canvas>
+  <div id="capCard">
+    <div id="capIntro">
+      <h2>모형 스캔하기</h2>
+      <p>모형 주위를 천천히 한 바퀴 돌며 찍어 주세요.</p>
+      <ul class="tips"><li>눈높이 한 바퀴 + 위에서 한 바퀴, 20–40초</li><li>바닥에 신문처럼 무늬 있는 종이를 깔면 훨씬 잘 돼요</li></ul>
+      <div class="bigs">
+        <label class="big pri"><b>영상 찍기</b><span>폰 카메라로 바로</span><input id="capVideo" type="file" accept="video/*" capture="environment" hidden></label>
+        <label class="big"><b>사진·영상 고르기</b><span>사진 30–80장 또는 영상 1개</span><input id="capFiles" type="file" accept="image/*,video/*" multiple hidden></label>
+      </div>
+      <button class="cta sec" id="capDemo" style="width:100%;margin-bottom:12px">예시 사진 44장으로 스캔해 보기</button>
+      <div class="qrow">품질 <div class="seg2" id="qSeg"><button data-q="fast" class="on">빠르게</button><button data-q="fine">꼼꼼하게</button></div><span id="qNote"></span></div>
+      <p id="capErr"></p>
+      <div class="capacts"><button class="cta sec" id="capHelp">잘 찍는 법</button><button class="cta sec" id="capClose">닫기</button></div>
+    </div>
+    <div id="capRun" class="hidden">
+      <div class="steps"><span data-s="read">① 사진 읽기</span><span data-s="solve">② 위치 계산</span><span data-s="train">③ 3D 학습</span></div>
+      <div id="capStage">준비 중…</div>
+      <div id="capSub"></div>
+      <div class="meter"><i id="capBar"></i></div>
+      <div class="capacts"><button class="cta sec" id="capCancel">취소</button><button class="cta pri hidden" id="capFinish">여기서 완성</button></div>
+    </div>
   </div>
 </div>
 
@@ -227,7 +286,7 @@ function clearModel() {
   model = null; kind = null; ground.visible = false;
 }
 
-async function openBytes(bytes, name) {
+async function openBytes(bytes, name, prep = null) {
   document.body.classList.add('loading');
   $('progress').textContent = '불러오는 중…';
   try {
@@ -268,8 +327,9 @@ async function openBytes(bytes, name) {
     }
     inner.add(model);
     applyOrientation(false);
-    measure();
+    measure(prep);
     if (kind === 'splat') makeSplatEdit();
+    if (prep && prep.r) st.r = prep.r;
     applyCrop();
     frame.first = true; frame();
     $('drop').classList.add('hidden');
@@ -332,12 +392,16 @@ function robustBox() {
 }
 
 // center the model on the origin (x/z) and put its bottom on y=0
-function measure() {
+function measure(prep = null) {
   inner.position.set(0, 0, 0);
-  const b = robustBox(), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
-  inner.position.set(-c.x, -b.min.y, -c.z);
-  inner.position.applyQuaternion(holder.quaternion.clone().invert());
-  unit = Math.max(s.x, s.y, s.z) / 2 || 1;
+  if (prep) {
+    unit = prep.unit;   // a fresh in-page scan arrives already centred and upright
+  } else {
+    const b = robustBox(), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+    inner.position.set(-c.x, -b.min.y, -c.z);
+    inner.position.applyQuaternion(holder.quaternion.clone().invert());
+    unit = Math.max(s.x, s.y, s.z) / 2 || 1;
+  }
   // slider ranges in model units
   $('radius').min = (unit * .1).toFixed(4); $('radius').max = (unit * 3).toFixed(4); $('radius').step = (unit / 200).toFixed(5);
   $('floor').min = (-unit * .5).toFixed(4); $('floor').max = (unit * 1.2).toFixed(4); $('floor').step = (unit / 400).toFixed(5);
@@ -429,7 +493,7 @@ $('file').addEventListener('change', e => openFile(e.target.files[0]));
 $('file2').addEventListener('change', e => openFile(e.target.files[0]));
 const openSample = () => { Object.assign(st, { rx: 0, rz: 0, ry: 0, r: null, f: null }); srcURL = 'samples/model.splat'; openURL(srcURL).then(() => toast('예시는 합성 데이터예요. 실제 스캔처럼 책상과 잡티가 있어요. 범위·바닥으로 잘라 보세요.', 4200)); };
 $('sample').onclick = $('sample2').onclick = openSample;
-$('helpBtn').onclick = $('helpBtn2').onclick = () => $('help').classList.add('show');
+$('helpBtn').onclick = () => $('help').classList.add('show');
 $('helpClose').onclick = () => $('help').classList.remove('show');
 $('help').addEventListener('click', e => { if (e.target.id === 'help') $('help').classList.remove('show'); });
 document.querySelectorAll('#bgSeg .b').forEach(b => b.onclick = () => setBg(b.dataset.bg));
@@ -478,7 +542,225 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
-renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+const loop = () => { controls.update(); renderer.render(scene, camera); };
+renderer.setAnimationLoop(loop);
+
+
+/* ---------- in-page scan (Splat.js: photos -> camera poses -> gaussian splat, all in this tab) ---------- */
+const PHONE = matchMedia('(any-pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 820;
+let quality = 'fast', ses = null, capGen = 0, lastScan = null, camTimer = null;
+const QUAL = {
+  fast: { iters: PHONE ? 7000 : 10000, res: PHONE ? 560 : 720, solve: 'quick', splats: PHONE ? 300000 : 500000, note: PHONE ? '폰에서 약 5–10분' : '노트북에서 약 3–5분' },
+  fine: { iters: PHONE ? 15000 : 30000, res: PHONE ? 800 : 1200, solve: 'standard', splats: PHONE ? 500000 : 1200000, note: PHONE ? '폰에서 15분 이상' : '노트북에서 약 10–15분' },
+};
+const setQ = q => { quality = q; document.querySelectorAll('#qSeg button').forEach(b => b.classList.toggle('on', b.dataset.q === q)); $('qNote').textContent = QUAL[q].note; };
+document.querySelectorAll('#qSeg button').forEach(b => b.onclick = () => setQ(b.dataset.q));
+setQ('fast');
+
+function capShow(on) {
+  $('cap').classList.toggle('show', on);
+  if (on) { $('capIntro').classList.remove('hidden'); $('capRun').classList.add('hidden'); $('cap').classList.remove('training'); capErr(''); }
+}
+function capErr(msg) { $('capErr').textContent = msg; $('capErr').style.display = msg ? 'block' : 'none'; }
+function step(name, stage, sub, frac) {
+  const order = ['read', 'solve', 'train'], k = order.indexOf(name);
+  document.querySelectorAll('.steps span').forEach(el => {
+    const i = order.indexOf(el.dataset.s);
+    el.classList.toggle('on', i === k); el.classList.toggle('done', i < k);
+  });
+  if (stage != null) $('capStage').textContent = stage;
+  if (sub != null) $('capSub').textContent = sub;
+  if (frac != null) $('capBar').style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
+}
+$('scanBtn').onclick = $('scanBtn2').onclick = () => {
+  if (!navigator.gpu) { capShow(true); capErr('이 브라우저는 WebGPU가 없어서 스캔을 못 해요. 최신 크롬·엣지·사파리(iOS 26 이상)에서 열어 주세요.'); return; }
+  capShow(true);
+};
+$('capClose').onclick = () => capShow(false);
+$('capHelp').onclick = () => $('help').classList.add('show');
+$('capVideo').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) runScan(f); });
+$('capFiles').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) runScan(f); });
+$('capCancel').onclick = () => { capGen++; stopScan(); capShow(true); };
+$('capDemo').onclick = async () => {
+  if (!navigator.gpu) { capErr('이 브라우저는 WebGPU가 없어서 스캔을 못 해요.'); return; }
+  const names = Array.from({ length: 44 }, (_, i) => `p${String(i + 1).padStart(2, '0')}.jpg`);
+  $('capDemo').textContent = '예시 사진 받는 중…';
+  try {
+    const files = await Promise.all(names.map(async n => new File([await (await fetch('samples/photos/' + n)).blob()], n, { type: 'image/jpeg', lastModified: 0 })));
+    runScan(files);
+  } catch { capErr('예시 사진을 받지 못했어요.'); }
+  $('capDemo').textContent = '예시 사진 44장으로 스캔해 보기';
+};
+$('capFinish').onclick = () => { if (ses) ses.finish(); };
+
+function stopScan() {
+  clearInterval(camTimer); camTimer = null;
+  if (ses) { try { ses.pause(); ses.dispose(); } catch {} ses = null; }
+  $('cap').classList.remove('training');
+  renderer.setAnimationLoop(loop);
+}
+
+const STAGE_KO = {
+  decode: '사진 읽는 중', scan: '영상에서 선명한 장면 고르는 중', capture: '장면 저장 중',
+  features: '사진마다 특징점 찾는 중', matching: '사진끼리 맞춰 보는 중', focal: '렌즈 화각 맞추는 중',
+  register: '카메라 위치 계산 중', ba: '위치 다듬는 중', pass: '위치 다듬는 중', solved: '위치 계산 끝', seed: '3D 시작점 만드는 중',
+};
+
+async function runScan(files) {
+  const gen = ++capGen;
+  capErr('');
+  $('capIntro').classList.add('hidden'); $('capRun').classList.remove('hidden'); $('capFinish').classList.add('hidden');
+  step('read', '준비 중…', '', 0);
+  try {
+    const lib = await import('./splatjs/src/index.js');
+    const Q = { ...QUAL[quality], ...(+params.get('iters') ? { iters: +params.get('iters') } : {}) };   // ?iters= for quick tests
+    let input;
+    const video = files.find(lib.isVideoFile);
+    const photos = files.filter(f => f.type.startsWith('image/'));
+    if (video && photos.length < 2) {
+      step('read', '영상에서 선명한 장면 고르는 중', '', 0);
+      const { frames } = await lib.extractSharpFrames(video, {
+        onProgress: e => { if (gen === capGen) step('read', STAGE_KO[e.stage] || '영상 읽는 중', `${e.done} / ${e.total}`, (e.stage === 'scan' ? 0 : .5) + e.done / e.total / 2); },
+      });
+      if (gen !== capGen) return;
+      if (frames.length < 12) throw new Error('영상이 너무 짧아요. 20초 이상 천천히 돌며 찍어 주세요.');
+      try {   // the clip's lens focal (iPhone MOV etc.) gives the solver a head start
+        const { readVideoMeta } = await import('./splatjs/src/io/qtmeta.js');
+        const vm = await readVideoMeta(video);
+        if (vm.focal35) for (const f of frames) f.exif = { f35: vm.focal35, video: true };
+      } catch {}
+      input = frames;
+    } else {
+      if (photos.length < 8) throw new Error('사진이 너무 적어요. 서로 겹치게 30장 이상 찍어 주세요.');
+      photos.sort((a, b) => (a.lastModified - b.lastModified) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+      input = photos;
+    }
+    if (gen !== capGen) return;
+    renderer.setAnimationLoop(null);   // give the GPU to the scanner
+    ses = lib.createSession({
+      maxIters: Q.iters, holdout: -1,
+      maxViewW: Math.ceil(screen.width || 1280), maxViewH: Math.ceil(screen.height || 800),
+      frames: { trainMaxDim: Q.res, ...(PHONE ? { featMaxDim: 960 } : {}) },
+      sfm: { ...lib.solveTierOpts(Q.solve), ...(PHONE ? { workers: 3, uiYield: true } : {}) },
+      ...(PHONE ? { lowMem: true, initTarget: 60000 } : {}),
+      trainer: { shDeg: 0, maxSplats: Q.splats, capMult: 8 },
+    });
+    ses.on('stage', e => {
+      if (gen !== capGen) return;
+      const ko = STAGE_KO[e.stage]; if (!ko || e.stage === 'train') return;
+      const name = ['decode', 'scan', 'capture'].includes(e.stage) ? 'read' : 'solve';
+      step(name, ko, e.total ? `${e.done} / ${e.total}` : (e.detail || ''), e.total ? e.done / e.total : null);
+    });
+    ses.on('metrics', m => {
+      if (gen !== capGen) return;
+      const left = m.itersPerSec ? Math.max(0, (Q.iters - m.iter) / m.itersPerSec) : null;
+      step('train', '3D 학습 중 · 모형이 점점 선명해져요', `${Math.round(m.iter / Q.iters * 100)}% · 점 ${(m.splats / 1000).toFixed(0)}k개` + (left != null ? ` · 약 ${Math.ceil(left / 60)}분 남음` : ''), m.iter / Q.iters);
+    });
+    const done = new Promise((res, rej) => ses.on('event', e => {
+      if (e.kind === 'train-complete') res();
+      if (e.kind === 'device-lost') rej(new Error('GPU가 끊겼어요. 화면을 켜 둔 채로 다시 해 주세요.'));
+    }));
+
+    await ses.load(input);
+    if (gen !== capGen) return;
+    step('solve', '카메라 위치 계산 중', '', 0);
+    await ses.solve();
+    if (gen !== capGen) return;
+    const reg = ses.recon?.cams?.length || 0;
+    if (reg < 6) throw new Error(`사진 ${input.length}장 중 ${reg}장만 위치를 찾았어요. 더 천천히, 무늬 있는 바닥 위에서 다시 찍어 주세요.`);
+    step('solve', '3D 시작점 만드는 중', `사진 ${reg}장 위치 찾음`, 1);
+    await ses.seed();
+    if (gen !== capGen) return;
+
+    // live preview: look through the photos' own viewpoints while it trains
+    const cv = $('capCanvas');
+    cv.width = Math.round(innerWidth * Math.min(devicePixelRatio, 1.5)); cv.height = Math.round(innerHeight * Math.min(devicePixelRatio, 1.5));
+    $('cap').classList.add('training');
+    ses.view.attach(cv);
+    let ci = 0; const n = ses.trainer.camMeta.length;
+    const look = () => { if (!ses) return; ses.view.lookThrough(ci); ci = (ci + Math.max(1, Math.floor(n / 24))) % n; };
+    look(); camTimer = setInterval(look, 1800);
+    $('capFinish').classList.remove('hidden');
+    step('train', '3D 학습 중', '', 0);
+    ses.start();
+    await done;
+    if (gen !== capGen) return;
+
+    step('train', '마무리하는 중', '', 1);
+    const geo = sceneGeometry(ses.recon.cams);
+    const raw = await (await ses.exportPlyBlob()).arrayBuffer();
+    const unitS = geo.D * .35;
+    const ply = transformPly(raw, geo, unitS * .5);
+    stopScan();
+    if (gen !== capGen) return;
+    lastScan = new Blob([ply], { type: 'application/octet-stream' });
+    $('savePly').classList.remove('hidden');
+    capShow(false);
+    srcURL = null;
+    Object.assign(st, { rx: 0, rz: 0, ry: 0, r: null, f: null });
+    await openBytes(ply, 'scan.ply', { unit: unitS, r: unitS * 1.7 });
+    toast('완성! 범위·바닥으로 책상을 잘라 내고, 마음에 들면 스캔 파일 저장', 4500);
+  } catch (e) {
+    console.error(e);
+    stopScan();
+    if (gen !== capGen) return;
+    capShow(true);
+    capErr(e.message || '스캔에 실패했어요.');
+  }
+}
+
+// Where the photos look (closest point to every camera's viewing ray), which way is up
+// (average of the cameras' up axes) and how far away they stood.
+function sceneGeometry(cams) {
+  const A = new THREE.Matrix3().set(0, 0, 0, 0, 0, 0, 0, 0, 0), b = new THREE.Vector3(), up = new THREE.Vector3();
+  const a = A.elements, pos = [];
+  for (const c of cams) {
+    const R = c.R, t = c.t;
+    const p = new THREE.Vector3(-(R[0] * t[0] + R[3] * t[1] + R[6] * t[2]), -(R[1] * t[0] + R[4] * t[1] + R[7] * t[2]), -(R[2] * t[0] + R[5] * t[1] + R[8] * t[2]));
+    const d = new THREE.Vector3(R[6], R[7], R[8]).normalize();
+    pos.push(p);
+    up.x -= R[3]; up.y -= R[4]; up.z -= R[5];
+    // M = I - d d^T ; A += M ; b += M p
+    const m = [1 - d.x * d.x, -d.x * d.y, -d.x * d.z, -d.y * d.x, 1 - d.y * d.y, -d.y * d.z, -d.z * d.x, -d.z * d.y, 1 - d.z * d.z];
+    for (let i = 0; i < 9; i++) a[i] += m[i];   // symmetric, so column-major order doesn't matter
+    b.x += m[0] * p.x + m[1] * p.y + m[2] * p.z; b.y += m[3] * p.x + m[4] * p.y + m[5] * p.z; b.z += m[6] * p.x + m[7] * p.y + m[8] * p.z;
+  }
+  const center = b.clone().applyMatrix3(A.clone().invert());
+  const ds = pos.map(p => p.distanceTo(center)).sort((x, y) => x - y);
+  return { center, up: up.normalize(), D: ds[Math.floor(ds.length / 2)] || 1 };
+}
+
+// Rotate the exported splat so "up" is +Y and the looked-at point sits at (0, lift, 0).
+// SH degree 0 is trained, so only positions and rotations need turning.
+function transformPly(buf, { center, up }, lift) {
+  const head = new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(buf.byteLength, 8192)));
+  const end = head.indexOf('end_header\n') + 'end_header\n'.length;
+  const props = [...head.slice(0, end).matchAll(/property\s+(\w+)\s+(\w+)/g)].map(m => m[2]);
+  const n = +head.match(/element vertex (\d+)/)[1];
+  const stride = props.length, f = new Float32Array(buf.slice(end, end + n * stride * 4));
+  const ix = props.indexOf('x'), ir = props.indexOf('rot_0');
+  const q = new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+  const v = new THREE.Vector3(), r = new THREE.Quaternion();
+  for (let i = 0; i < n; i++) {
+    const o = i * stride;
+    v.set(f[o + ix] - center.x, f[o + ix + 1] - center.y, f[o + ix + 2] - center.z).applyQuaternion(q);
+    f[o + ix] = v.x; f[o + ix + 1] = v.y + lift; f[o + ix + 2] = v.z;
+    if (ir >= 0) {
+      r.set(f[o + ir + 1], f[o + ir + 2], f[o + ir + 3], f[o + ir]).premultiply(q);
+      f[o + ir] = r.w; f[o + ir + 1] = r.x; f[o + ir + 2] = r.y; f[o + ir + 3] = r.z;
+    }
+  }
+  const out = new Uint8Array(end + f.byteLength);
+  out.set(new Uint8Array(buf, 0, end)); out.set(new Uint8Array(f.buffer), end);
+  return out.buffer;
+}
+
+$('savePly').onclick = () => {
+  if (!lastScan) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(lastScan);
+  a.download = 'model-scan-' + new Date().toISOString().slice(0, 10) + '.ply'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
 
 /* ---------- start ---------- */
 if (srcURL) {
