@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>스캔 속에 세우기 — Heesoo Jeong</title>
+<meta name="description" content="실사처럼 스캔한 현장 3D 안에 매스, 모델, 스케치를 세우고 원하는 각도로 투시도를 뽑는 도구">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ece7dc'/%3E%3Cg fill='%237a8c6a'%3E%3Ccircle cx='7' cy='22' r='2'/%3E%3Ccircle cx='11' cy='19' r='2.4'/%3E%3Ccircle cx='24' cy='21' r='2.2'/%3E%3Ccircle cx='21' cy='25' r='2'/%3E%3C/g%3E%3Crect x='12' y='9' width='8' height='14' fill='%23f7f6f2' stroke='%23333' stroke-width='1.4'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#121418; --ink:#ecebe6; --muted:#8c8f97; --line:#363a43;
+    --chip:#22252c; --chipOn:#3a3e48; --card:#1b1e23; --cardH:#272b32; --dim:#c9cad0; --btn:#a9abb2;
+    --panel:rgba(26,28,34,.92); --shadow:0 8px 28px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  #app{position:fixed;inset:0;left:332px}
+  #app canvas{display:block;width:100%;height:100%;touch-action:none}
+  #app.draw canvas,#app.pick canvas{cursor:crosshair}
+  #side{position:fixed;left:12px;top:12px;bottom:12px;width:308px;background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border-radius:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;z-index:5}
+  #head{padding:16px 16px 10px}
+  #head h1{margin:0;font-size:16px;letter-spacing:-.02em}
+  #head p{margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
+  #steps{flex:1;overflow:auto;padding:0 10px 12px}
+  .step{border-radius:12px;padding:10px 10px 12px;margin-top:6px}
+  .step.on{background:var(--card)}
+  .step>h2{margin:0;font-size:13px;font-weight:650;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--dim)}
+  .step.on>h2{color:var(--ink)}
+  .step>h2 i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--chip);color:var(--muted)}
+  .step.on>h2 i{background:var(--ink);color:var(--bg)}
+  .step.done>h2 i{background:#3f5a34;color:#dfe8d5}
+  .body{display:none;margin-top:10px}
+  .step.on .body{display:block}
+  .hint{font-size:12px;line-height:1.6;color:var(--muted);margin:0 0 10px}
+  .hint b{font-weight:600;color:var(--dim)}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .btn{height:32px;padding:0 12px;border-radius:8px;background:var(--chip);font-size:12.5px;color:var(--dim);display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{background:var(--chipOn)}
+  .btn.on{background:var(--ink);color:var(--bg)}
+  .btn.primary{background:var(--ink);color:var(--bg);font-weight:600}
+  .btn:disabled{opacity:.35;cursor:default}
+  .seg{display:flex;background:var(--chip);border-radius:9px;padding:3px;margin-bottom:10px}
+  .seg button{flex:1;height:28px;border-radius:7px;font-size:12px;color:var(--btn)}
+  .seg button.on{background:var(--chipOn);color:var(--ink)}
+  label.sl{display:block;font-size:12px;color:var(--dim);margin:8px 0 2px}
+  label.sl span{float:right;color:var(--muted);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;margin:2px 0;accent-color:#d8d6cf}
+  input[type=number]{width:80px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;font-size:12.5px;padding:0 8px}
+  label.ck{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin:6px 0}
+  .stat{font-size:12px;border-radius:8px;padding:8px 10px;background:var(--chip);color:var(--dim);line-height:1.6;margin-top:8px}
+  .sub{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+  .sub h3{margin:0 0 6px;font-size:12px;color:var(--ink);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+  .sub h3 button{font-size:11.5px;color:#f0a39e}
+  #foot{padding:10px 16px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.5}
+  #empty{position:fixed;left:332px;right:0;top:0;bottom:0;display:grid;place-items:center;text-align:center;pointer-events:none}
+  #empty h2{margin:0 0 8px;font-size:22px;letter-spacing:-.03em}
+  #empty p{margin:0;font-size:13px;color:var(--muted);line-height:1.6}
+  #loading{position:fixed;left:calc(50% + 166px);top:50%;transform:translate(-50%,-50%);font-size:13px;color:var(--dim);background:var(--panel);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow)}
+  #drop{position:fixed;inset:0;background:rgba(18,20,24,.8);display:none;place-items:center;font-size:15px;z-index:20;border:2px dashed #555}
+  body.dragging #drop{display:grid}
+  #toast{position:fixed;left:calc(50% + 166px);bottom:22px;transform:translateX(-50%);background:var(--panel);box-shadow:var(--shadow);padding:9px 14px;border-radius:10px;font-size:12.5px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9;max-width:80vw;text-align:center}
+  #toast.show{opacity:1}
+  #pickbar{position:fixed;left:calc(50% + 166px);top:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:10px;font-size:12.5px;font-weight:600;z-index:8;box-shadow:var(--shadow)}
+  @media (max-width:760px){
+    #side{left:8px;right:8px;top:auto;bottom:8px;width:auto;height:46%}
+    #app,#empty{left:0;bottom:calc(46% + 8px)}
+    #toast,#pickbar,#loading{left:50%}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="empty"><div><h2>현장 스캔을 놓아 주세요</h2><p>폰으로 찍은 실사 스캔(.spz .ply .splat)을 끌어다 놓거나<br>왼쪽에서 올려요. 예시 스캔으로 먼저 해 볼 수도 있어요.</p></div></div>
+<div id="loading" hidden>스캔 불러오는 중…</div>
+<div id="pickbar" hidden></div>
+
+<aside id="side">
+  <div id="head">
+    <h1>스캔 속에 세우기</h1>
+    <p>실사처럼 스캔한 현장 안에 계획안을 세우고, 원하는 자리에서 투시도를 뽑아요.</p>
+  </div>
+  <div id="steps">
+    <section class="step on" data-step="1">
+      <h2><i>1</i>현장 스캔</h2>
+      <div class="body">
+        <p class="hint">Scaniverse 같은 앱의 <b>Splat</b> 모드로 현장을 천천히 한 바퀴 돌며 찍고, .spz나 .ply로 내보내서 올려 주세요.</p>
+        <div class="row">
+          <button class="btn primary" id="bOpen">스캔 올리기</button>
+          <button class="btn" id="bDemo">예시 스캔</button>
+        </div>
+        <input type="file" id="fScan" accept=".spz,.ply,.splat,.ksplat,.sog" hidden>
+      </div>
+    </section>
+    <section class="step" data-step="2">
+      <h2><i>2</i>바닥과 축척</h2>
+      <div class="body">
+        <p class="hint">스캔은 기울어져 있고 크기도 제각각이라, 바닥을 수평으로 눕히고 실제 길이를 알려 줘야 해요.</p>
+        <div class="row">
+          <button class="btn" id="bAuto">바닥 자동 찾기</button>
+          <button class="btn" id="bPick3">바닥 세 점 찍기</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="bFlip">위아래 뒤집기</button>
+          <button class="btn" id="bRot">90° 세우기</button>
+        </div>
+        <label class="sl">바닥 높이 미세 조정 <span id="vOff"></span></label>
+        <input type="range" id="rOff" min="-1" max="1" step="0.005" value="0">
+        <div class="sub">
+          <h3>축척</h3>
+          <p class="hint">길이를 아는 두 점(문 폭, 주차칸, 줄눈 간격)을 찍고 실제 길이를 적어요.</p>
+          <div class="row" style="align-items:center">
+            <button class="btn" id="bPick2">두 점 찍기</button>
+            <input type="number" id="nLen" min="0.01" step="0.01" value="5"> <span style="font-size:12px;color:var(--muted)">m</span>
+            <button class="btn" id="bScale" disabled>적용</button>
+          </div>
+        </div>
+        <label class="ck"><input type="checkbox" id="cGrid" checked> 바닥 격자 (1 m)</label>
+        <label class="ck"><input type="checkbox" id="cFig" checked> 사람 스케일 (1.7 m)</label>
+        <div class="stat" id="alStat">스캔을 먼저 올려 주세요.</div>
+      </div>
+    </section>
+    <section class="step" data-step="3">
+      <h2><i>3</i>계획안 세우기</h2>
+      <div class="body">
+        <p class="hint">바닥을 차례로 눌러 윤곽을 그리면 매스가 돼요. 첫 점을 다시 누르거나 Enter로 닫아요. 화면은 끌어서 돌리고, 물체는 끌어서 옮겨요.</p>
+        <div class="row">
+          <button class="btn" id="bDraw">매스 그리기</button>
+          <button class="btn" id="bModel">모델 (.glb .obj)</button>
+          <button class="btn" id="bSketch">스케치 세우기</button>
+        </div>
+        <input type="file" id="fModel" accept=".glb,.gltf,.obj" hidden>
+        <input type="file" id="fSketch" accept="image/*" hidden>
+        <div class="sub" id="selBox" hidden>
+          <h3><span id="selName">선택한 것</span><button id="bDel">지우기</button></h3>
+          <div id="selH"><label class="sl">높이 <span id="vH"></span></label><input type="range" id="rH" min="1" max="120" step="0.5"></div>
+          <div id="selS"><label class="sl"><em id="lS" style="font-style:normal">크기</em> <span id="vS"></span></label><input type="range" id="rS" min="-3" max="3" step="0.01"></div>
+          <label class="sl">회전 <span id="vR"></span></label><input type="range" id="rR" min="-180" max="180" step="1">
+        </div>
+        <p class="hint" id="noSel" style="margin-top:10px">물체를 누르면 높이, 크기, 회전을 바꿀 수 있어요.</p>
+      </div>
+    </section>
+    <section class="step" data-step="4">
+      <h2><i>4</i>시점과 저장</h2>
+      <div class="body">
+        <div class="row">
+          <button class="btn" id="bEye">눈높이로</button>
+          <button class="btn" id="bBird">조감</button>
+        </div>
+        <label class="sl">렌즈 <span id="vLens"></span></label><input type="range" id="rLens" min="12" max="85" step="1" value="24">
+        <div class="seg" id="segBg" style="margin-top:12px">
+          <button data-v="sky" class="on">하늘</button><button data-v="white">흰 배경</button><button data-v="dark">어둠</button>
+        </div>
+        <div class="seg" id="segStyle">
+          <button data-v="white" class="on">흰 모형</button><button data-v="line">선</button><button data-v="glass">유리</button><button data-v="orig">원본 재질</button>
+        </div>
+        <label class="sl">해 방향 <span id="vAz"></span></label><input type="range" id="rAz" min="-180" max="180" step="1" value="50">
+        <label class="sl">해 높이 <span id="vAlt"></span></label><input type="range" id="rAlt" min="5" max="85" step="1" value="35">
+        <label class="sl">그림자 진하기 <span id="vSh"></span></label><input type="range" id="rSh" min="0" max="0.9" step="0.01" value="0.4">
+        <label class="sl">모형 밝기 <span id="vEx"></span></label><input type="range" id="rEx" min="0.4" max="1.8" step="0.01" value="1">
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="bSave">투시도 PNG 저장</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="foot">스캔은 브라우저 안에서만 열려요. 스캔 속 나무나 건물은 실제 3D라서, 계획안보다 앞에 있으면 자연스럽게 가려요.</div>
+</aside>
+<div id="drop">여기에 놓으면 스캔이나 모델을 불러와요</div>
+<div id="toast"></div>
+
+<script type="importmap">{"imports":{"three":"../scan/lib/three.module.min.js","three/addons/":"../scan/lib/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+
+const $ = s => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+const UP = new THREE.Vector3(0, 1, 0);
+
+const S = {
+  step: 1, mode: 'orbit',          // orbit | draw | pick3 | pick2
+  picks: [], pickMarks: [], scaleDist: 0,
+  objs: [], sel: null, draft: [],
+  style: 'white', az: 50, alt: 35, shadow: .4, expo: 1,
+  aligned: false, offset: 0,
+};
+
+let raf = 0;
+function render() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderNow(); }); }
+
+/* ---------- three ---------- */
+const app = $('#app');
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x121418, 1);
+// phone scans rarely capture the sky, so give the view one
+function skyTex(top, mid, bot) {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, top); g.addColorStop(.55, mid); g.addColorStop(1, bot);
+  x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const BGS = { sky: skyTex('#7fa4cf', '#c8d7e6', '#e6e2da'), white: new THREE.Color(0xf4f3ef), dark: new THREE.Color(0x121418) };
+app.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = BGS.sky;
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 2000);
+camera.position.set(-12, 6, 14);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = .1;
+controls.addEventListener('change', () => render());
+
+const hemi = new THREE.HemisphereLight(0xf4f6ff, 0x8d8576, 1.25);
+const sun = new THREE.DirectionalLight(0xfff3e2, 2.2);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = .02;
+scene.add(hemi, sun, sun.target);
+const shadowMat = new THREE.ShadowMaterial({ opacity: S.shadow, color: 0x1a1510, depthWrite: false });
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), shadowMat);
+ground.rotation.x = -Math.PI / 2; ground.position.y = .01; ground.receiveShadow = true; ground.renderOrder = -10;  // before the splats, so scanned walls cover the shadow
+scene.add(ground);
+
+const helpers = new THREE.Group(); scene.add(helpers);
+const grid = new THREE.GridHelper(60, 60, 0xffffff, 0xffffff);
+grid.material.transparent = true; grid.material.opacity = .35; grid.material.depthWrite = false; grid.position.y = .02; grid.renderOrder = 6;
+helpers.add(grid);
+const fig = new THREE.Group();
+{
+  const m = new THREE.MeshStandardMaterial({ color: 0x2b2d33, roughness: .9 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.2, 1.0, 4, 12), m); body.position.y = .72; body.scale.z = .7;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.12, 16, 12), m); head.position.y = 1.58;
+  body.castShadow = head.castShadow = true; fig.add(body, head); fig.position.set(1.2, 0, 1.2);
+}
+helpers.add(fig);
+const marks = new THREE.Group(); scene.add(marks);
+
+// scan: scanG.matrix = T(offset) * base
+const scanG = new THREE.Group(); scanG.matrixAutoUpdate = false; scene.add(scanG);
+const base = new THREE.Matrix4();
+let splat = null, Spark = null, sparkR = null;
+function applyScanMatrix() {
+  scanG.matrix.makeTranslation(0, S.offset, 0).multiply(base);
+  scanG.matrixWorldNeedsUpdate = true; scanG.updateMatrixWorld(true);
+  render();
+}
+
+/* ---------- materials ---------- */
+const MAT = {
+  white: { face: new THREE.MeshStandardMaterial({ color: 0xf1eee8, roughness: .88, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+           edge: new THREE.LineBasicMaterial({ color: 0x6a665f, transparent: true, opacity: .45 }) },
+  line:  { face: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .32, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+           edge: new THREE.LineBasicMaterial({ color: 0x1c1c1c, transparent: true, opacity: .92 }) },
+  glass: { face: new THREE.MeshStandardMaterial({ color: 0xbfd6dc, roughness: .08, metalness: .2, transparent: true, opacity: .42, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+           edge: new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75 }) },
+};
+MAT.orig = MAT.white;
+const selEdge = new THREE.LineBasicMaterial({ color: 0xf2c14e });
+function addEdges(mesh) {
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 28), MAT.white.edge);
+  e.userData.isEdge = true; e.raycast = () => {}; mesh.add(e);
+}
+function styleObj(o) {
+  const st = S.style, m = MAT[st];
+  o.root.traverse(n => {
+    if (n.userData.isEdge) {
+      n.material = S.sel === o ? selEdge : m.edge;
+      n.visible = !((st === 'orig' && o.kind === 'model') || o.kind === 'sketch') || S.sel === o;
+    } else if (n.isMesh && o.kind !== 'sketch') {
+      n.material = (st === 'orig' && n.userData.origMat) ? n.userData.origMat : m.face;
+      n.castShadow = st !== 'line'; n.receiveShadow = true;
+    }
+  });
+}
+
+/* ---------- loading ---------- */
+const SPLAT_EXT = ['spz', 'splat', 'ksplat', 'sog', 'ply'];
+async function loadSpark() {
+  if (Spark) return Spark;
+  Spark = await import('../scan/lib/spark.module.min.js');
+  sparkR = new Spark.SparkRenderer({ renderer });
+  scene.add(sparkR);
+  return Spark;
+}
+async function openScan(bytes, name, preset) {
+  $('#loading').hidden = false;
+  try {
+    const { SplatMesh } = await loadSpark();
+    const mesh = new SplatMesh({ fileBytes: bytes, fileName: name });
+    await mesh.initialized;
+    if (splat) { scanG.remove(splat); splat.dispose?.(); }
+    splat = mesh; scanG.add(mesh);
+    clearObjs();
+    base.identity(); S.offset = 0; $('#rOff').value = 0;
+    if (preset?.matrix) base.fromArray(preset.matrix);
+    S.aligned = !!preset;
+    applyScanMatrix();
+    $('#empty').hidden = true;
+    frameScan();
+    setStep(2);
+    updateStat();
+    if (!preset) toast('먼저 바닥을 맞춰 주세요. "바닥 자동 찾기"부터 눌러 봐요.');
+  } catch (e) { console.error(e); toast('스캔을 열지 못했어요. Splat 형식(.spz .ply .splat)인지 확인해 주세요.'); }
+  $('#loading').hidden = true;
+}
+async function openURL(url, name, preset) {
+  $('#loading').hidden = false;
+  try {
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+    await openScan(await r.arrayBuffer(), name || url, preset);
+  } catch (e) { console.error(e); toast('스캔 파일을 받지 못했어요.'); $('#loading').hidden = true; }
+}
+
+/* ---------- splat helpers ---------- */
+function centers(max = 40000) {
+  const out = [], v = new THREE.Vector3(), m = splat.matrixWorld;
+  const ps = splat.packedSplats; const n = ps?.numSplats ?? 0, step = Math.max(1, Math.floor(n / max));
+  ps.forEachSplat((i, c, s, q, op) => { if (i % step || op < .2) return; v.copy(c).applyMatrix4(m); out.push(v.clone()); });
+  return out;
+}
+function robustBox(pts) {
+  const q = (a, p) => { a.sort((x, y) => x - y); return a[Math.floor((a.length - 1) * p)]; };
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y), zs = pts.map(p => p.z);
+  return new THREE.Box3(new THREE.Vector3(q(xs, .03), q(ys, .03), q(zs, .03)), new THREE.Vector3(q([...xs], .97), q([...ys], .97), q([...zs], .97)));
+}
+function frameScan() {
+  const b = robustBox(centers(20000)), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+  controls.target.copy(c);
+  const dir = new THREE.Vector3(-.7, .55, .75).normalize();
+  camera.position.copy(c).addScaledVector(dir, r / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * .9);
+  camera.near = Math.max(r / 2000, .005); camera.far = r * 60; camera.updateProjectionMatrix();
+  controls.update(); render();
+}
+// rotate the scan so that plane (normal n through point p) becomes y = 0
+function levelTo(n, p) {
+  // "up" is the side where most of the scan is (buildings, trees stand on the ground)
+  let pos = 0, neg = 0;
+  for (const c of centers(8000)) { const d = n.dot(c.clone().sub(p)); if (d > .02) pos++; else if (d < -.02) neg++; }
+  if (neg > pos) n.negate();
+  const q = new THREE.Quaternion().setFromUnitVectors(n.clone().normalize(), UP);
+  const R = new THREE.Matrix4().makeRotationFromQuaternion(q);
+  const pr = p.clone().applyMatrix4(R);
+  const M = new THREE.Matrix4().makeTranslation(-pr.x, -pr.y, -pr.z).multiply(R);
+  // undo current offset before re-basing
+  const scan = new THREE.Matrix4().makeTranslation(0, S.offset, 0).multiply(base);
+  base.copy(M.multiply(scan)); S.offset = 0; $('#rOff').value = 0;
+  S.aligned = true; applyScanMatrix(); frameScan(); updateStat();
+}
+function autoGround() {
+  const pts = centers(30000); if (pts.length < 50) return toast('점이 너무 적어요.');
+  const b = robustBox(pts), size = b.getSize(new THREE.Vector3()).length();
+  const thr = size * .006;
+  let best = null, bestN = 0;
+  const rnd = () => pts[Math.floor(Math.random() * pts.length)];
+  for (let it = 0; it < 400; it++) {
+    const a = rnd(), b2 = rnd(), c = rnd();
+    const n = new THREE.Vector3().crossVectors(b2.clone().sub(a), c.clone().sub(a));
+    if (n.lengthSq() < 1e-12) continue; n.normalize();
+    // prefer planes roughly facing the current "up" (scans are usually exported near-upright)
+    const upness = Math.abs(n.y);
+    let cnt = 0; for (let i = 0; i < pts.length; i += 3) if (Math.abs(n.dot(pts[i].clone().sub(a))) < thr) cnt++;
+    const score = cnt * (.5 + upness);
+    if (score > bestN) { bestN = score; best = { n, a }; }
+  }
+  if (!best) return toast('바닥을 찾지 못했어요. 세 점을 직접 찍어 주세요.');
+  // refine: average inliers' centroid
+  const inl = pts.filter(p => Math.abs(best.n.dot(p.clone().sub(best.a))) < thr);
+  const cen = inl.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / inl.length);
+  levelTo(best.n, cen);
+  toast('가장 넓은 평면을 바닥으로 잡았어요. 벽이 잡혔다면 세 점을 직접 찍어 주세요.');
+}
+
+/* ---------- picking ---------- */
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+function setRay(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+}
+function pickScan(e) {
+  if (!splat) return null; setRay(e);
+  const h = ray.intersectObject(splat, false); return h.length ? h[0].point.clone() : null;
+}
+function groundAt(e) { setRay(e); return ray.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3()); }
+function pickObj(e) {
+  setRay(e);
+  const hits = ray.intersectObjects(S.objs.map(o => o.root), true);
+  for (const h of hits) { const o = S.objs.find(o => { let n = h.object; while (n) { if (n === o.root) return true; n = n.parent; } return false; }); if (o) { o.hitY = h.point.y; return o; } }
+  return null;
+}
+function mark(p, color = 0xf2c14e) {
+  const r = Math.max(.04, camera.position.distanceTo(p) * .008);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshBasicMaterial({ color, depthTest: false }));
+  m.renderOrder = 20; m.position.copy(p); marks.add(m); return m;
+}
+function clearMarks() { marks.children.slice().forEach(m => { marks.remove(m); m.geometry.dispose(); }); }
+
+/* ---------- objects ---------- */
+function addObj(o) { S.objs.push(o); scene.add(o.root); select(o); styleObj(o); render(); }
+function clearObjs() { S.objs.forEach(o => scene.remove(o.root)); S.objs = []; select(null); }
+function makeMass(pts, h) {
+  const c = pts.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+  const shape = pts.map(p => new THREE.Vector2(p.x - c.x, -(p.z - c.z)));
+  if (THREE.ShapeUtils.isClockWise(shape)) shape.reverse();
+  const root = new THREE.Group(); root.position.set(c.x, 0, c.z);
+  const o = { kind: 'mass', name: '매스', root, shape, h };
+  buildMass(o); return o;
+}
+function buildMass(o) {
+  if (o.mesh) { o.root.remove(o.mesh); o.mesh.geometry.dispose(); }
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(o.shape), { depth: o.h, bevelEnabled: false });
+  g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, MAT.white.face); m.castShadow = m.receiveShadow = true; addEdges(m);
+  o.mesh = m; o.root.add(m);
+}
+function spawnPoint() { return new THREE.Vector3(controls.target.x, 0, controls.target.z); }
+async function loadModel(file) {
+  const url = URL.createObjectURL(file), ext = file.name.split('.').pop().toLowerCase();
+  try {
+    const obj = ext === 'obj' ? await new OBJLoader().loadAsync(url) : (await new GLTFLoader().loadAsync(url)).scene;
+    obj.traverse(n => { if (n.isMesh) { n.userData.origMat = n.material; addEdges(n); } });
+    const b = new THREE.Box3().setFromObject(obj), sz = b.getSize(new THREE.Vector3()), big = Math.max(sz.x, sz.y, sz.z);
+    let unit = 1, label = 'm'; if (big > 800) { unit = .001; label = 'mm'; } else if (big > 300) { unit = .01; label = 'cm'; }
+    const c = b.getCenter(new THREE.Vector3()); obj.position.set(-c.x, -b.min.y, -c.z);
+    const inner = new THREE.Group(); inner.add(obj); inner.scale.setScalar(unit);
+    const root = new THREE.Group(); root.add(inner); root.position.copy(spawnPoint());
+    addObj({ kind: 'model', name: file.name.replace(/\.[^.]+$/, ''), root, scale: 1 });
+    setStep(3, true);
+    toast(`모델 단위를 ${label}로 읽었어요. 크기는 왼쪽 배율로 바꿀 수 있어요.`);
+  } catch (e) { console.error(e); toast('모델을 읽지 못했어요. .glb 또는 .obj 파일인지 확인해 주세요.'); }
+  URL.revokeObjectURL(url);
+}
+function loadSketch(file) {
+  const im = new Image();
+  im.onload = () => {
+    const k = Math.min(1, 2048 / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h), p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const l = (.299 * p[i] + .587 * p[i + 1] + .114 * p[i + 2]) / 255;
+      p[i + 3] = Math.round(p[i + 3] * Math.min(1, Math.max(0, (.93 - l) / .55)));
+    }
+    x.putImageData(d, 0, 0);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const g = new THREE.PlaneGeometry(1, 1); g.translate(0, .5, 0);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: .08, side: THREE.DoubleSide }));
+    m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .35 });
+    m.castShadow = true;
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), MAT.white.edge); e.userData.isEdge = true; e.raycast = () => {}; m.add(e);
+    const width = 12; m.scale.set(width, width * h / w, 1);
+    const root = new THREE.Group(); root.add(m); root.position.copy(spawnPoint());
+    root.rotation.y = Math.atan2(camera.position.x - root.position.x, camera.position.z - root.position.z);
+    addObj({ kind: 'sketch', name: '스케치', root, mesh: m, aspect: h / w, width });
+    setStep(3, true);
+    toast('밝은 종이 부분을 투명하게 바꿔서 세웠어요.');
+  };
+  im.src = URL.createObjectURL(file);
+}
+function select(o) {
+  const prev = S.sel; S.sel = o;
+  if (prev) styleObj(prev); if (o) styleObj(o);
+  $('#selBox').hidden = !o; $('#noSel').hidden = !!o;
+  if (o) {
+    $('#selName').textContent = o.name;
+    $('#selH').hidden = o.kind !== 'mass'; $('#selS').hidden = o.kind === 'mass';
+    if (o.kind === 'mass') $('#rH').value = o.h;
+    if (o.kind === 'model') { $('#lS').textContent = '배율'; $('#rS').value = Math.log2(o.scale); }
+    if (o.kind === 'sketch') { $('#lS').textContent = '폭'; $('#rS').value = Math.log2(o.width / 12); }
+    let deg = THREE.MathUtils.radToDeg(o.root.rotation.y); deg = ((deg + 540) % 360) - 180; $('#rR').value = Math.round(deg);
+    readSel();
+  }
+  render();
+}
+function readSel() {
+  const o = S.sel; if (!o) return;
+  $('#vH').textContent = o.kind === 'mass' ? `${o.h.toFixed(1)} m · 약 ${Math.max(1, Math.round(o.h / 3.3))}층` : '';
+  if (o.kind === 'model') $('#vS').textContent = `× ${o.scale.toFixed(2)}`;
+  if (o.kind === 'sketch') $('#vS').textContent = `${o.width.toFixed(1)} m`;
+  $('#vR').textContent = `${$('#rR').value}°`;
+}
+$('#rH').oninput = e => { const o = S.sel; if (o?.kind !== 'mass') return; o.h = +e.target.value; buildMass(o); styleObj(o); readSel(); render(); };
+$('#rS').oninput = e => {
+  const o = S.sel, v = 2 ** +e.target.value; if (!o) return;
+  if (o.kind === 'model') { o.scale = v; o.root.scale.setScalar(v); }
+  if (o.kind === 'sketch') { o.width = 12 * v; o.mesh.scale.set(o.width, o.width * o.aspect, 1); }
+  readSel(); render();
+};
+$('#rR').oninput = e => { if (!S.sel) return; S.sel.root.rotation.y = THREE.MathUtils.degToRad(+e.target.value); readSel(); render(); };
+$('#bDel').onclick = () => delSel();
+function delSel() { const o = S.sel; if (!o) return; scene.remove(o.root); S.objs = S.objs.filter(x => x !== o); select(null); }
+
+/* ---------- pointer ---------- */
+const cv = renderer.domElement;
+let down = null, drag = null, draftLine = null;
+cv.addEventListener('pointerdown', e => {
+  down = { x: e.clientX, y: e.clientY };
+  if (S.mode === 'orbit' && S.aligned) {
+    const o = pickObj(e);
+    if (o) {
+      select(o);
+      const plane = new THREE.Plane(UP, -o.hitY);
+      const g = ray.ray.intersectPlane(plane, new THREE.Vector3());
+      if (g) { drag = { o, plane, off: o.root.position.clone().sub(g) }; controls.enabled = false; cv.setPointerCapture(e.pointerId); }
+    }
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (drag) {
+    setRay(e); const g = ray.ray.intersectPlane(drag.plane, new THREE.Vector3());
+    if (g) { drag.o.root.position.set(g.x + drag.off.x, 0, g.z + drag.off.z); render(); }
+    return;
+  }
+  if (S.mode === 'draw' && S.draft.length) { const g = groundAt(e); if (g) updateDraftLine(g); }
+});
+cv.addEventListener('pointerup', e => {
+  const wasDrag = !!drag; drag = null; controls.enabled = true;
+  if (!down || wasDrag) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5; down = null;
+  if (moved) return;                       // that was an orbit
+  if (S.mode === 'pick3' || S.mode === 'pick2') {
+    const p = pickScan(e); if (!p) return toast('스캔 위를 눌러 주세요.');
+    S.picks.push(p); mark(p, S.mode === 'pick2' ? 0x4d8df0 : 0xf2c14e);
+    if (S.mode === 'pick3' && S.picks.length === 3) {
+      const [a, b, c] = S.picks;
+      const n = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a));
+      setMode('orbit'); clearMarks();
+      if (n.lengthSq() < 1e-12) return toast('세 점이 한 줄에 있어요. 다시 찍어 주세요.');
+      levelTo(n.normalize(), a.clone().add(b).add(c).multiplyScalar(1 / 3));
+      toast('바닥을 수평으로 눕혔어요.');
+    } else if (S.mode === 'pick2' && S.picks.length === 2) {
+      S.scaleDist = S.picks[0].distanceTo(S.picks[1]);
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(S.picks), new THREE.LineBasicMaterial({ color: 0x4d8df0, depthTest: false }));
+      l.renderOrder = 20; marks.add(l);
+      setMode('orbit'); $('#bScale').disabled = false;
+      toast(`지금 단위로 ${S.scaleDist.toFixed(2)}예요. 실제 길이를 적고 적용을 눌러요.`);
+    } else pickbar();
+    render(); return;
+  }
+  if (S.mode === 'draw') {
+    const g = groundAt(e); if (!g) return;
+    if (S.draft.length >= 3) {
+      const f0 = S.draft[0].clone().project(camera), r = cv.getBoundingClientRect();
+      const sx = (f0.x + 1) / 2 * r.width + r.left, sy = (1 - f0.y) / 2 * r.height + r.top;
+      if (Math.hypot(sx - e.clientX, sy - e.clientY) < 14) return finishDraft();
+    }
+    S.draft.push(g); mark(g); updateDraftLine(g); render(); return;
+  }
+  if (S.mode === 'orbit' && !pickObj(e)) select(null);
+});
+cv.addEventListener('dblclick', () => { if (S.mode === 'draw') finishDraft(); });
+function updateDraftLine(hover) {
+  if (draftLine) { marks.remove(draftLine); draftLine.geometry.dispose(); }
+  const pts = [...S.draft, hover].map(p => new THREE.Vector3(p.x, .03, p.z));
+  draftLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xf2c14e, depthTest: false }));
+  draftLine.renderOrder = 20; marks.add(draftLine); render();
+}
+function finishDraft() {
+  const pts = S.draft.filter((p, i, a) => i === 0 || p.distanceTo(a[i - 1]) > .05);
+  S.draft = []; clearMarks(); draftLine = null;
+  setMode('orbit');
+  if (pts.length < 3) return toast('점이 세 개 이상 있어야 매스가 돼요.');
+  addObj(makeMass(pts, 9));
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Enter' && S.mode === 'draw') finishDraft();
+  if (e.key === 'Escape') { S.draft = []; clearMarks(); draftLine = null; setMode('orbit'); select(null); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel) { e.preventDefault(); delSel(); }
+});
+
+/* ---------- modes & steps ---------- */
+function pickbar() {
+  const t = S.mode === 'pick3' ? `바닥 위 세 점을 눌러요 (${S.picks.length}/3)` : S.mode === 'pick2' ? `길이를 아는 두 점을 눌러요 (${S.picks.length}/2)` : S.mode === 'draw' ? '바닥을 눌러 윤곽을 그려요 · Enter로 닫기 · Esc 취소' : '';
+  $('#pickbar').textContent = t; $('#pickbar').hidden = !t;
+}
+function setMode(m) {
+  S.mode = m; if (m === 'pick3' || m === 'pick2') { S.picks = []; clearMarks(); }
+  if (m !== 'draw') S.draft = [];
+  app.className = m === 'draw' ? 'draw' : m.startsWith('pick') ? 'pick' : '';
+  $('#bDraw').classList.toggle('on', m === 'draw');
+  $('#bPick3').classList.toggle('on', m === 'pick3');
+  $('#bPick2').classList.toggle('on', m === 'pick2');
+  pickbar(); render();
+}
+function setStep(n, keep) {
+  S.step = n;
+  document.querySelectorAll('.step').forEach(s => {
+    const k = +s.dataset.step;
+    s.classList.toggle('on', k === n);
+    s.classList.toggle('done', k < n && (k !== 1 || !!splat) && (k !== 2 || S.aligned));
+  });
+  if (!keep) setMode('orbit');
+  render();
+}
+document.querySelectorAll('.step>h2').forEach(h => h.onclick = () => {
+  const n = +h.parentElement.dataset.step;
+  if (n > 1 && !splat) return toast('먼저 스캔을 올려 주세요.');
+  setStep(n);
+});
+function updateStat() {
+  if (!splat) return;
+  const b = robustBox(centers(20000)), s = b.getSize(new THREE.Vector3());
+  $('#alStat').innerHTML = S.aligned
+    ? `바닥 맞춤 완료 · 스캔 크기 약 <b>${s.x.toFixed(1)} × ${s.z.toFixed(1)} m</b>, 높이 ${s.y.toFixed(1)} m<br>사람(1.7 m)과 비교해서 크기가 이상하면 축척을 맞춰요.`
+    : '아직 바닥을 맞추지 않았어요.';
+}
+const needScan = () => { if (!splat) { toast('먼저 스캔을 올려 주세요.'); return false; } return true; };
+const needAlign = () => { if (!needScan()) return false; if (!S.aligned) { toast('바닥부터 맞춰 주세요.'); return false; } return true; };
+
+/* ---------- controls ---------- */
+$('#bOpen').onclick = () => $('#fScan').click();
+$('#fScan').onchange = e => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; };
+$('#bDemo').onclick = async () => {
+  const meta = await (await fetch('samples/site.json')).json();
+  openURL('samples/site.splat', 'site.splat', meta);
+};
+$('#bAuto').onclick = () => { if (needScan()) autoGround(); };
+$('#bPick3').onclick = () => { if (needScan()) setMode(S.mode === 'pick3' ? 'orbit' : 'pick3'); };
+$('#bPick2').onclick = () => { if (needScan()) setMode(S.mode === 'pick2' ? 'orbit' : 'pick2'); };
+$('#bFlip').onclick = () => { if (!needScan()) return; base.premultiply(new THREE.Matrix4().makeRotationX(Math.PI)); applyScanMatrix(); frameScan(); };
+$('#bRot').onclick = () => { if (!needScan()) return; base.premultiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)); applyScanMatrix(); frameScan(); };
+$('#rOff').oninput = e => { S.offset = +e.target.value; $('#vOff').textContent = `${S.offset >= 0 ? '+' : ''}${S.offset.toFixed(2)}`; applyScanMatrix(); };
+$('#vOff').textContent = '+0.00';
+$('#bScale').onclick = () => {
+  const L = +$('#nLen').value; if (!(L > 0) || !S.scaleDist) return;
+  const k = L / S.scaleDist;
+  base.premultiply(new THREE.Matrix4().makeScale(k, k, k)); S.offset *= k; $('#rOff').value = S.offset;
+  applyScanMatrix(); clearMarks(); $('#bScale').disabled = true; S.scaleDist = 0;
+  frameScan(); updateStat(); toast(`스캔을 ${k.toFixed(3)}배로 맞췄어요.`);
+};
+$('#cGrid').onchange = render; $('#cFig').onchange = render;
+$('#bDraw').onclick = () => { if (!needAlign()) return; setMode(S.mode === 'draw' ? 'orbit' : 'draw'); select(null); };
+$('#bModel').onclick = () => { if (needAlign()) $('#fModel').click(); };
+$('#fModel').onchange = e => { const f = e.target.files[0]; if (f) loadModel(f); e.target.value = ''; };
+$('#bSketch').onclick = () => { if (needAlign()) $('#fSketch').click(); };
+$('#fSketch').onchange = e => { const f = e.target.files[0]; if (f) loadSketch(f); e.target.value = ''; };
+$('#bEye').onclick = () => {
+  if (!needAlign()) return;
+  // look at the design (or the current target) from eye height, standing outside it
+  const box = new THREE.Box3(); S.objs.forEach(o => box.expandByObject(o.root));
+  const focus = box.isEmpty() ? controls.target.clone() : box.getCenter(new THREE.Vector3());
+  const objR = box.isEmpty() ? 0 : Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
+  focus.y = 1.6;
+  const back = camera.position.clone().sub(focus).setY(0);
+  if (back.lengthSq() < 1e-6) back.set(-1, 0, 1);
+  back.normalize();
+  let d = Math.max(objR * 2.2, 12);
+  // stop in front of anything scanned between us and the design (a wall, a tree)
+  if (splat) {
+    ray.set(focus.clone().addScaledVector(back, objR + .5), back); ray.far = d;
+    const hit = ray.intersectObject(splat, false)[0]; ray.far = Infinity;
+    if (hit) d = Math.max(objR + 2, objR + .5 + hit.distance - 1);
+  }
+  camera.position.copy(focus).addScaledVector(back, d);
+  const look = focus.clone(); look.y = Math.max(1.6, box.isEmpty() ? 1.6 : (box.max.y) * .35);
+  controls.target.copy(look); controls.update(); render();
+};
+$('#bBird').onclick = () => {
+  if (!needAlign()) return;
+  const f = camera.position.clone().sub(controls.target).setY(0).normalize();
+  const d = Math.max(30, camera.position.distanceTo(controls.target));
+  controls.target.y = 0;
+  camera.position.copy(controls.target).addScaledVector(f, d * .7); camera.position.y = d * .7;
+  controls.update(); render();
+};
+const bindR = (id, key, out, fmt, after) => { const r = $(id); const f = () => { S[key] = +r.value; $(out).textContent = fmt(S[key]); after?.(); render(); }; r.oninput = f; f(); };
+bindR('#rAz', 'az', '#vAz', v => v === 0 ? '카메라 뒤' : Math.abs(v) >= 170 ? '역광' : `${v < 0 ? '왼쪽' : '오른쪽'} ${Math.abs(v)}°`);
+bindR('#rAlt', 'alt', '#vAlt', v => `${v}°`);
+bindR('#rSh', 'shadow', '#vSh', v => `${Math.round(v * 100)}%`);
+bindR('#rEx', 'expo', '#vEx', v => `${Math.round(v * 100)}%`);
+bindR('#rLens', 'lens', '#vLens', v => `${v} mm`, () => { camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(12 / S.lens)); camera.updateProjectionMatrix(); });
+document.querySelectorAll('#segBg button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#segBg button').forEach(x => x.classList.toggle('on', x === b));
+  scene.background = BGS[b.dataset.v]; render();
+});
+document.querySelectorAll('#segStyle button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#segStyle button').forEach(x => x.classList.toggle('on', x === b));
+  S.style = b.dataset.v; S.objs.forEach(styleObj); render();
+});
+$('#bSave').onclick = () => {
+  if (!needScan()) return;
+  const prev = S.sel; select(null);
+  const keepH = helpers.visible, keepM = marks.visible; helpers.visible = false; fig.visible = false; marks.visible = false;
+  const w = 2400, h = Math.round(w * cv.clientHeight / cv.clientWidth);
+  const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+  renderNow(true);
+  cv.toBlob(b => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+    a.download = `scan-place-${new Date().toISOString().slice(0, 10)}.png`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/png');
+  helpers.visible = keepH; marks.visible = keepM; renderer.setPixelRatio(pr); resize(); select(prev);
+  toast(`${w} × ${h} 투시도를 저장했어요.`);
+};
+
+/* ---------- files & drop ---------- */
+function openFile(f) {
+  const ext = f.name.split('.').pop().toLowerCase();
+  if (['glb', 'gltf', 'obj'].includes(ext)) { if (needAlign()) loadModel(f); return; }
+  if (SPLAT_EXT.includes(ext)) { f.arrayBuffer().then(b => openScan(b, f.name)); return; }
+  if (f.type.startsWith('image/')) { if (needAlign()) loadSketch(f); return; }
+  toast('스캔(.spz .ply .splat), 모델(.glb .obj), 스케치 이미지를 놓아 주세요.');
+}
+let dragDepth = 0;
+addEventListener('dragenter', e => { e.preventDefault(); if (++dragDepth === 1) document.body.classList.add('dragging'); });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging'); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+let tt = 0;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 3200); }
+
+/* ---------- render ---------- */
+function updateSun() {
+  const b = new THREE.Box3(); S.objs.forEach(o => b.expandByObject(o.root));
+  if (b.isEmpty()) b.setFromCenterAndSize(controls.target.clone().setY(0), new THREE.Vector3(10, 4, 10));
+  const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
+  const R = Math.max(sz.x, sz.y, sz.z) * .9 + 6;
+  const back = camera.position.clone().sub(controls.target).setY(0).normalize();
+  if (back.lengthSq() < 1e-6) back.set(0, 0, 1);
+  back.applyAxisAngle(UP, THREE.MathUtils.degToRad(S.az));
+  const alt = THREE.MathUtils.degToRad(S.alt);
+  const dir = back.multiplyScalar(Math.cos(alt)).setY(Math.sin(alt));
+  sun.target.position.set(c.x, 0, c.z); sun.position.copy(sun.target.position).addScaledVector(dir, R * 3);
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -R * 1.6; sc.right = sc.top = R * 1.6; sc.near = .5; sc.far = R * 6; sc.updateProjectionMatrix();
+  sun.intensity = 2.2 * S.expo; hemi.intensity = 1.25 * S.expo; shadowMat.opacity = S.shadow;
+}
+function renderNow(exporting) {
+  if (!exporting) {
+    helpers.visible = S.aligned;
+    grid.visible = $('#cGrid').checked && S.step <= 2;
+    fig.visible = $('#cFig').checked;
+  }
+  ground.visible = S.aligned;
+  updateSun();
+  renderer.render(scene, camera);
+}
+function loop() { controls.update(); requestAnimationFrame(loop); }
+loop();
+// Spark sorts splats asynchronously; keep drawing for a moment after anything changes
+setInterval(() => { if (splat) render(); }, 250);
+function resize() {
+  const w = app.clientWidth, h = app.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); render();
+}
+addEventListener('resize', resize); resize();
+
+if (params.get('src')) openURL(params.get('src'));
+else if (params.has('demo')) $('#bDemo').click();
+window.__S = S; window.__cam = camera; window.__controls = controls; window.__base = base;
+</script>
+</body>
+</html>
