@@ -643,7 +643,9 @@ async function runScan(files) {
       frames: { trainMaxDim: Q.res, ...(PHONE ? { featMaxDim: 960 } : {}) },
       sfm: { ...lib.solveTierOpts(Q.solve), ...(PHONE ? { workers: 3, uiYield: true } : {}) },
       ...(PHONE ? { lowMem: true, initTarget: 60000 } : {}),
-      trainer: { shDeg: 0, maxSplats: Q.splats, capMult: 8 },
+      refineEvery: 500,
+      // the reference app's default (MCMC-style relocation and growth): measurably sharper at the same cycle budget
+      trainer: { shDeg: 0, maxSplats: Q.splats, capMult: 8, growRate: 0.05, mcmcNoise: true, scaleReg: 0.01, moveCap: 0.25 },
     });
     ses.on('stage', e => {
       if (gen !== capGen) return;
