@@ -65,6 +65,7 @@
   #empty div{max-width:360px}
   #empty h2{margin:0 0 8px;font-size:22px;letter-spacing:-.03em}
   #empty p{margin:0;font-size:13px;color:var(--muted);line-height:1.6}
+  [hidden]{display:none!important}
   #drop{position:fixed;inset:0;background:rgba(18,20,24,.8);display:none;place-items:center;font-size:15px;z-index:20;border:2px dashed #555;}
   body.dragging #drop{display:grid}
   #toast{position:fixed;left:calc(50% + 166px);bottom:22px;transform:translateX(-50%);background:var(--panel);box-shadow:var(--shadow);padding:9px 14px;border-radius:10px;font-size:12.5px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
@@ -134,8 +135,8 @@
         <div class="seg" id="segStyle">
           <button data-v="white" class="on">흰 모형</button><button data-v="line">선</button><button data-v="glass">유리</button><button data-v="orig">원본 재질</button>
         </div>
-        <label class="sl">해 방향 <span id="vAz"></span></label><input type="range" id="rAz" min="0" max="360" step="1" value="215">
-        <label class="sl">해 높이 <span id="vAlt"></span></label><input type="range" id="rAlt" min="5" max="85" step="1" value="38">
+        <label class="sl">해 방향 <span id="vAz"></span></label><input type="range" id="rAz" min="-180" max="180" step="1" value="50">
+        <label class="sl">해 높이 <span id="vAlt"></span></label><input type="range" id="rAlt" min="5" max="85" step="1" value="32">
         <label class="sl">그림자 진하기 <span id="vSh"></span></label><input type="range" id="rSh" min="0" max="0.9" step="0.01" value="0.45">
         <label class="sl">모형 밝기 <span id="vEx"></span></label><input type="range" id="rEx" min="0.4" max="1.8" step="0.01" value="1">
         <p class="hint" style="margin-top:12px">사진 속 나무나 가로등이 계획안보다 앞에 있으면 <b>앞 가리기</b>로 칠해 주세요. 칠한 부분은 사진이 위로 올라와요.</p>
@@ -183,7 +184,7 @@ const S = {
   step: 1, mode: 'calib',              // calib | draw | edit | mask
   draft: [],                           // footprint points (world xz) while drawing
   objs: [], sel: null,
-  style: 'white', az: 215, alt: 38, shadow: .45, expo: 1,
+  style: 'white', az: 50, alt: 32, shadow: .45, expo: 1,
   erase: false, brush: 40,
 };
 
@@ -242,7 +243,7 @@ const MAT = {
            edge: new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75 }) },
 };
 MAT.orig = MAT.white;
-const selEdge = new THREE.LineBasicMaterial({ color: 0xf2c14e, depthTest: false, transparent: true });
+const selEdge = new THREE.LineBasicMaterial({ color: 0xf2c14e });
 
 function addEdges(mesh) {
   const e = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 28), MAT.white.edge);
@@ -254,7 +255,7 @@ function styleObj(o) {
   o.root.traverse(n => {
     if (n.userData.isEdge) {
       n.material = (S.sel === o) ? selEdge : m.edge;
-      n.visible = !(st === 'orig' && o.kind === 'model') || S.sel === o;
+      n.visible = !((st === 'orig' && o.kind === 'model') || o.kind === 'sketch') || S.sel === o;
       n.renderOrder = S.sel === o ? 10 : 0;
     } else if (n.isMesh && o.kind !== 'sketch') {
       n.material = (st === 'orig' && n.userData.origMat) ? n.userData.origMat : m.face;
@@ -294,8 +295,8 @@ function defaultHandles() {
   const W = S.W, H = S.H, P = (x, y) => [x * W, y * H];
   // a plausible two-point guess: red recedes right, blue recedes left
   S.lines = {
-    x: [[P(.12, .62), P(.42, .56)], [P(.12, .86), P(.42, .70)]],
-    z: [[P(.58, .56), P(.88, .62)], [P(.58, .70), P(.88, .86)]],
+    x: [[P(.10, .64), P(.42, .615)], [P(.10, .86), P(.42, .755)]],
+    z: [[P(.58, .615), P(.90, .64)], [P(.58, .755), P(.90, .86)]],
   };
   S.origin = P(.5, .78);
   S.camH = 1.6;
@@ -433,8 +434,11 @@ function updateSun() {
   if (b.isEmpty()) b.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(10, 4, 10));
   const c = b.getCenter(new THREE.Vector3()), sz = b.getSize(new THREE.Vector3());
   const R = Math.max(sz.x, sz.y, sz.z) * .9 + 6;
-  const az = THREE.MathUtils.degToRad(S.az), alt = THREE.MathUtils.degToRad(S.alt);
-  const dir = new THREE.Vector3(Math.cos(alt) * Math.cos(az), Math.sin(alt), Math.cos(alt) * Math.sin(az));
+  // azimuth is relative to the view: 0 = sun behind the camera, negative = from the left
+  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize().negate();
+  fwd.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(S.az));
+  const alt = THREE.MathUtils.degToRad(S.alt);
+  const dir = fwd.multiplyScalar(Math.cos(alt)).setY(Math.sin(alt));
   sun.target.position.set(c.x, 0, c.z);
   sun.position.copy(sun.target.position).addScaledVector(dir, R * 3);
   const sc = sun.shadow.camera;
@@ -497,7 +501,7 @@ function wrapModel(obj, name) {
   const root = new THREE.Group(); root.add(inner);
   const at = S.origin ? groundAt(S.origin) : new THREE.Vector3();
   root.position.set(at.x, 0, at.z);
-  toast(`모델 단위를 ${label}로 읽었어요. 크기는 오른쪽 슬라이더로 바꿀 수 있어요.`);
+  toast(`모델 단위를 ${label}로 읽었어요. 크기는 왼쪽 배율로 바꿀 수 있어요.`);
   return { kind: 'model', name, root, inner, scale: 1 };
 }
 async function loadModel(file) {
@@ -583,7 +587,7 @@ function delSel() {
 function pickObj(p) {
   setRay(p);
   const hits = ray.intersectObjects(S.objs.map(o => o.root), true);
-  for (const h of hits) { const o = S.objs.find(o => { let n = h.object; while (n) { if (n === o.root) return true; n = n.parent; } return false; }); if (o) return o; }
+  for (const h of hits) { const o = S.objs.find(o => { let n = h.object; while (n) { if (n === o.root) return true; n = n.parent; } return false; }); if (o) { o.hitY = h.point.y; return o; } }
   return null;
 }
 
@@ -637,8 +641,11 @@ stage.addEventListener('pointerdown', e => {
   const o = pickObj(p);
   select(o);
   if (o) {
-    const g = groundAt(p);
-    if (g) drag = { type: 'move', o, off: o.root.position.clone().sub(g) };
+    setRay(p);
+    // drag on a horizontal plane through the grabbed point, so tall objects can be grabbed above the horizon
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -o.hitY);
+    const g = ray.ray.intersectPlane(plane, new THREE.Vector3());
+    if (g) drag = { type: 'move', o, plane, off: o.root.position.clone().sub(g) };
   }
 });
 stage.addEventListener('pointermove', e => {
@@ -652,7 +659,8 @@ stage.addEventListener('pointermove', e => {
     else { const [k, li, pi] = drag.h.split('.'); S.lines[k][+li][+pi] = q; }
     solve();
   } else if (drag.type === 'move') {
-    const g = groundAt(p); if (!g) return;
+    setRay(p);
+    const g = ray.ray.intersectPlane(drag.plane, new THREE.Vector3()); if (!g) return;
     drag.o.root.position.set(g.x + drag.off.x, 0, g.z + drag.off.z); render();
   } else if (drag.type === 'paint') { paint(p); drawOverlay(); }
 });
@@ -722,7 +730,7 @@ document.querySelectorAll('#segStyle button').forEach(b => b.onclick = () => {
   S.style = b.dataset.v; restyleAll();
 });
 const bindR = (id, key, out, fmt) => { const r = $(id); const f = () => { S[key] = +r.value; $(out).textContent = fmt(S[key]); render(); }; r.oninput = f; f(); };
-bindR('#rAz', 'az', '#vAz', v => `${v}°`);
+bindR('#rAz', 'az', '#vAz', v => v === 0 ? '카메라 뒤' : Math.abs(v) >= 170 ? '역광' : `${v < 0 ? '왼쪽' : '오른쪽'} ${Math.abs(v)}°`);
 bindR('#rAlt', 'alt', '#vAlt', v => `${v}°`);
 bindR('#rSh', 'shadow', '#vSh', v => `${Math.round(v * 100)}%`);
 bindR('#rEx', 'expo', '#vEx', v => `${Math.round(v * 100)}%`);
@@ -776,7 +784,8 @@ $('#bDemo').onclick = async () => {
   clearObjs();
   loadPhoto('demo.jpg', {
     lines: meta.lines, origin: meta.origin, camH: meta.camH,
-    after: () => {},
+    // the demo comes with the lamp post and the near trunk already painted as foreground
+    mask: (x) => { x.fillStyle = '#fff'; meta.mask.forEach(q => { x.beginPath(); q.forEach(([u, v], i) => i ? x.lineTo(u, v) : x.moveTo(u, v)); x.closePath(); x.fill(); }); },
   });
 };
 
