@@ -53,9 +53,9 @@ canvas.drag{cursor:grabbing}
 {
 const NS = 19, NA = 24, KEY = [0, 6, 12, 18];
 const NAMES = ["Driving", "Dwelling", "Box", "Exploded"];
-// ?bg=road: cut-out frames (orbit-road/, transparent with a soft floor shadow) on a 360° mountain-road panorama.
-// road360/b_AA.webp is the panorama seen from the same orbit angle as frame AA (ground-projected so the car
-// stands on the road), so the background turns with the car. Each covers 1.2x the frame width and 2x its height.
+// ?bg=road: cut-out frames (orbit-road/, transparent with a soft floor shadow) on a Blender-rendered highway scene.
+// road360/b_AA.webp is that scene rendered from the same orbit camera as frame AA (see _tools/road_scene_blender.py),
+// so the background turns with the car. Each covers 1.2x the frame width and 2x its height.
 const ROAD = new URLSearchParams(location.search).get("bg") === "road";
 const DIR = ROAD ? "orbit-road" : "orbit";
 const bgs = ROAD ? Array.from({length: 24}, () => null) : null;
