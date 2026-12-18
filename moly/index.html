@@ -35,6 +35,8 @@ canvas.drag{cursor:grabbing}
 @media(prefers-reduced-motion:reduce){.hint,.state,.ticks i{transition:none}}
 /* embedded in the portfolio site */
 [data-embed] .mark{display:none}
+.road .ticks i{background:#fff;box-shadow:0 0 3px rgba(0,0,0,.35)}
+.road .hint,.road .state{color:#fff!important;opacity:1!important;text-shadow:0 1px 6px rgba(0,0,0,.5)}
 [data-embed] .state{bottom:auto;top:20px;font-family:Arial,"Helvetica Neue",sans-serif;font-weight:700;font-size:16px}
 [data-embed] .hint{bottom:auto;top:70px}
 @media(max-width:600px){[data-embed] .state{top:16px;font-size:14px}[data-embed] .hint{top:62px;font-size:12px;white-space:normal;text-align:center;width:max-content;max-width:86vw}}
@@ -51,6 +53,18 @@ canvas.drag{cursor:grabbing}
 {
 const NS = 19, NA = 24, KEY = [0, 6, 12, 18];
 const NAMES = ["Driving", "Dwelling", "Box", "Exploded"];
+// ?bg=road: cut-out frames (orbit-road/, transparent with a soft floor shadow) on a mountain highway photo
+const ROAD = new URLSearchParams(location.search).get("bg") === "road";
+const DIR = ROAD ? "orbit-road" : "orbit";
+const road = ROAD ? new Image() : null;
+if (road) { road.onload = () => draw(); road.src = "road.webp"; document.documentElement.classList.add("road"); }
+function drawRoad() {
+  if (!road || !road.complete || !road.naturalWidth) return;
+  // the frame's ground line (0.74 of its height) sits in the far lane of the photo (0.665 of its height)
+  const W = cv.width / DPR, H = cv.height / DPR, iw = road.naturalWidth, ih = road.naturalHeight, GA = 0.665;
+  const gy = R.y + R.h * 0.74, k = Math.max(W / iw, gy / (GA * ih), (H - gy) / ((1 - GA) * ih));
+  ctx.drawImage(road, Math.round((W - iw * k) / 2 * DPR), Math.round((gy - GA * ih * k) * DPR), Math.round(iw * k * DPR), Math.round(ih * k * DPR));
+}
 const cv = document.getElementById("c"), ctx = cv.getContext("2d");
 const img = Array.from({length: NS}, () => new Array(NA));
 const S = {a: 0, s: 0, va: 0, vs: 0, drag: null, mask: null, idle: 0};
@@ -88,7 +102,11 @@ function draw() {
   const im = frame(s, a);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
-  if (im) {
+  drawRoad();
+  if (im && ROAD) {
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(im, Math.round(R.x * DPR), Math.round(R.y * DPR), Math.round(R.w * DPR), Math.round(R.h * DPR));
+  } else if (im) {
     // work in device pixels so nothing is resampled twice
     const w = Math.round(R.w * DPR), h = Math.round(R.h * DPR);
     if (!S.mask || S.mask.w !== w || S.mask.h !== h) S.mask = makeMask(w, h);
@@ -159,7 +177,7 @@ function next(i) {
     if (done === NA && load.isConnected) { load.remove(); draw(); startIntro(); }
     if (s === Math.round(S.s)) draw();
   };
-  im.decoding = "async"; im.src = `orbit/f_${String(s).padStart(2, "0")}_${String(a).padStart(2, "0")}.webp`;
+  im.decoding = "async"; im.src = `${DIR}/f_${String(s).padStart(2, "0")}_${String(a).padStart(2, "0")}.webp`;
   img[s][a] = im;
 }
 let qi = 0; const PAR = 6;
