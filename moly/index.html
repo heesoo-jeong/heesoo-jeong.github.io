@@ -53,17 +53,27 @@ canvas.drag{cursor:grabbing}
 {
 const NS = 19, NA = 24, KEY = [0, 6, 12, 18];
 const NAMES = ["Driving", "Dwelling", "Box", "Exploded"];
-// ?bg=road: cut-out frames (orbit-road/, transparent with a soft floor shadow) on a mountain highway photo
+// ?bg=road: cut-out frames (orbit-road/, transparent with a soft floor shadow) on a 360° mountain-road panorama.
+// road360/b_AA.webp is the panorama seen from the same orbit angle as frame AA (ground-projected so the car
+// stands on the road), so the background turns with the car. Each covers 1.2x the frame width and 2x its height.
 const ROAD = new URLSearchParams(location.search).get("bg") === "road";
 const DIR = ROAD ? "orbit-road" : "orbit";
-const road = ROAD ? new Image() : null;
-if (road) { road.onload = () => draw(); road.src = "road.webp"; document.documentElement.classList.add("road"); }
-function drawRoad() {
-  if (!road || !road.complete || !road.naturalWidth) return;
-  // the frame's ground line (0.74 of its height) sits in the far lane of the photo (0.665 of its height)
-  const W = cv.width / DPR, H = cv.height / DPR, iw = road.naturalWidth, ih = road.naturalHeight, GA = 0.665;
-  const gy = R.y + R.h * 0.74, k = Math.max(W / iw, gy / (GA * ih), (H - gy) / ((1 - GA) * ih));
-  ctx.drawImage(road, Math.round((W - iw * k) / 2 * DPR), Math.round((gy - GA * ih * k) * DPR), Math.round(iw * k * DPR), Math.round(ih * k * DPR));
+const bgs = ROAD ? Array.from({length: 24}, () => null) : null;
+if (ROAD) { document.documentElement.classList.add("road"); for (let a = 0; a < 24; a++) bgImage(a); }
+function bgImage(a) {
+  if (!bgs[a]) { const im = new Image(); im.onload = () => draw(); im.src = `road360/b_${String(a).padStart(2, "0")}.webp`; bgs[a] = im; }
+  for (let r = 0; r < 24; r++) for (const d of [r, -r]) { const im = bgs[((a + d) % 24 + 24) % 24]; if (im && im.complete && im.naturalWidth) return im; }
+  return null;
+}
+function drawRoad(a) {
+  if (!ROAD) return;
+  const im = bgImage(a); if (!im) return;
+  const W = cv.width / DPR, H = cv.height / DPR, gx = R.x + R.w / 2, gy = R.y + R.h * 0.72;
+  let x = R.x - 0.1 * R.w, y = R.y - 0.5 * R.h, w = 1.2 * R.w, h = 2 * R.h;
+  // grow around the car's ground point if the panel is larger than the picture
+  const k = Math.max(1, (gx - 0) / (gx - x), (W - gx) / (x + w - gx), gy / (gy - y), (H - gy) / (y + h - gy));
+  x = gx - (gx - x) * k; y = gy - (gy - y) * k; w *= k; h *= k;
+  ctx.drawImage(im, Math.round(x * DPR), Math.round(y * DPR), Math.round(w * DPR), Math.round(h * DPR));
 }
 const cv = document.getElementById("c"), ctx = cv.getContext("2d");
 const img = Array.from({length: NS}, () => new Array(NA));
@@ -102,7 +112,7 @@ function draw() {
   const im = frame(s, a);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
-  drawRoad();
+  drawRoad(im ? im.__a : a);   // background of the same angle as the frame actually shown
   if (im && ROAD) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(im, Math.round(R.x * DPR), Math.round(R.y * DPR), Math.round(R.w * DPR), Math.round(R.h * DPR));
@@ -178,7 +188,7 @@ function next(i) {
     if (s === Math.round(S.s)) draw();
   };
   im.decoding = "async"; im.src = `${DIR}/f_${String(s).padStart(2, "0")}_${String(a).padStart(2, "0")}.webp`;
-  img[s][a] = im;
+  im.__a = a; img[s][a] = im;
 }
 let qi = 0; const PAR = 6;
 function pump() { while (qi < order.length && qi - done < PAR) next(qi++); if (qi < order.length) setTimeout(pump, 30); }
