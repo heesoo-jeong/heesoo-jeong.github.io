@@ -1,0 +1,70 @@
+<!DOCTYPE html><html><body style="margin:0">
+<script type="importmap">{"imports":{"three":"../../garden/lib/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const W=1800,H=1200;
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+r.setSize(W,H);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
+r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;
+document.body.appendChild(r.domElement);
+const s=new THREE.Scene();
+// sky
+const sky=document.createElement('canvas');sky.width=4;sky.height=256;{const x=sky.getContext('2d');const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#7da3cf');g.addColorStop(.55,'#c9d8e6');g.addColorStop(1,'#e8e4dc');x.fillStyle=g;x.fillRect(0,0,4,256);}
+const skyT=new THREE.CanvasTexture(sky);skyT.colorSpace=THREE.SRGBColorSpace;s.background=skyT;
+s.fog=new THREE.Fog(0xd9dde2,60,220);
+const cam=new THREE.PerspectiveCamera(58,W/H,.1,1000);
+cam.position.set(-7,1.6,10);cam.lookAt(8,2.2,-8);cam.updateMatrixWorld();
+s.add(new THREE.HemisphereLight(0xdfe8f5,0x7a6e5e,1.1));
+const sun=new THREE.DirectionalLight(0xfff0dc,3.0);sun.position.set(-30,40,-18);sun.castShadow=true;
+sun.shadow.mapSize.set(4096,4096);Object.assign(sun.shadow.camera,{left:-60,right:60,top:60,bottom:-60,far:200});sun.shadow.bias=-.0005;s.add(sun);
+function rng(seed){return()=>((seed=Math.imul(seed^seed>>>15,seed|1)^seed+Math.imul(seed^seed>>>7,seed|61),(seed^seed>>>14)>>>0)/4294967296)}
+const R=rng(7);
+// paving texture: 1m tiles, tile 2x2m per repeat
+function tex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=16;if(rep)t.repeat.set(...rep);return t;}
+const pave=tex(512,512,(x,w,h)=>{for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=178+R()*22|0;x.fillStyle=`rgb(${v},${v-4},${v-10})`;x.fillRect(i*128,j*128,128,128);}
+ for(let k=0;k<6000;k++){const v=120+R()*120|0;x.fillStyle=`rgba(${v},${v},${v},.25)`;x.fillRect(R()*w,R()*h,2,2);}
+ x.strokeStyle='#6d665c';x.lineWidth=5;for(let i=0;i<=4;i++){x.beginPath();x.moveTo(i*128,0);x.lineTo(i*128,h);x.stroke();x.beginPath();x.moveTo(0,i*128);x.lineTo(w,i*128);x.stroke();}},[100,100]);
+const g=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshStandardMaterial({map:pave,roughness:.95}));
+g.rotation.x=-Math.PI/2;g.receiveShadow=true;s.add(g);
+// empty lot: gravel x 0..18, z -18..0
+const grav=tex(256,256,(x,w,h)=>{x.fillStyle='#8f8676';x.fillRect(0,0,w,h);for(let k=0;k<9000;k++){const v=90+R()*110|0;x.fillStyle=`rgb(${v},${v-6},${v-16})`;x.fillRect(R()*w,R()*h,2,2);}},[9,9]);
+const lot=new THREE.Mesh(new THREE.PlaneGeometry(18,18),new THREE.MeshStandardMaterial({map:grav,roughness:1}));lot.rotation.x=-Math.PI/2;lot.position.set(9,.02,-9);lot.receiveShadow=true;s.add(lot);
+// curb around lot
+const curbM=new THREE.MeshStandardMaterial({color:0xb9b4aa,roughness:.9});
+[[9,-.0,18,.25],[9,-18,18,.25]].forEach(([x,z,l,w])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(l,.15,w),curbM);m.position.set(x,.075,z);m.castShadow=m.receiveShadow=true;s.add(m);});
+[[0,-9],[18,-9]].forEach(([x,z])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.15,18),curbM);m.position.set(x,.075,z);m.castShadow=m.receiveShadow=true;s.add(m);});
+// buildings with facades
+function facade(cols,rows,base,win){return tex(512,512,(x,w,h)=>{x.fillStyle=base;x.fillRect(0,0,w,h);
+ for(let k=0;k<3000;k++){x.fillStyle=`rgba(0,0,0,${R()*.05})`;x.fillRect(R()*w,R()*h,3,3);}
+ const cw=w/cols,rh=h/rows;for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){const v=40+R()*50|0;x.fillStyle=`rgb(${v},${v+8},${v+18})`;x.fillRect(i*cw+cw*.22,j*rh+rh*.2,cw*.56,rh*.55);x.fillStyle='rgba(255,255,255,.12)';x.fillRect(i*cw+cw*.22,j*rh+rh*.2,cw*.56,rh*.12);x.fillStyle='rgba(0,0,0,.25)';x.fillRect(i*cw+cw*.2,j*rh+rh*.75,cw*.6,4);}});}
+function bld(x0,x1,z0,z1,h,base,floor=3.3){
+ const w=x1-x0,d=z1-z0;const geo=new THREE.BoxGeometry(w,h,d);
+ const fx=facade(Math.max(1,Math.round(w/3.2)),Math.round(h/floor),base);const fz=facade(Math.max(1,Math.round(d/3.2)),Math.round(h/floor),base);
+ const top=new THREE.MeshStandardMaterial({color:0x77716a,roughness:.9});
+ const mx=new THREE.MeshStandardMaterial({map:fx,roughness:.8}),mz=new THREE.MeshStandardMaterial({map:fz,roughness:.8});
+ const m=new THREE.Mesh(geo,[mz,mz,top,top,mx,mx]);m.position.set((x0+x1)/2,h/2,(z0+z1)/2);m.castShadow=m.receiveShadow=true;s.add(m);
+ const p=new THREE.Mesh(new THREE.BoxGeometry(w+.3,.6,d+.3),new THREE.MeshStandardMaterial({color:0x8a847b}));p.position.set((x0+x1)/2,h+.3,(z0+z1)/2);p.castShadow=true;s.add(p);}
+bld(-16,-1.5,-24,-4,13.2,'#cbbfae');
+bld(21,33,-26,-1,19.8,'#d8d4cc');
+bld(1,19,-36,-22,9.9,'#b9a58f');
+bld(-30,-17,-40,-6,16.5,'#c4c0b8');
+bld(34,48,-30,-2,13.2,'#a9a59c');
+// trees
+const trunkM=new THREE.MeshStandardMaterial({color:0x4b3a2c,roughness:1}),leafM=new THREE.MeshStandardMaterial({color:0x4d6b3a,roughness:.9,flatShading:true});
+function tree(x,z,h){const t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,h*.55,8),trunkM);t.position.set(x,h*.275,z);t.castShadow=true;s.add(t);
+ for(let k=0;k<5;k++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry(h*(.16+R()*.08),1),leafM);c.position.set(x+(R()-.5)*h*.25,h*(.62+R()*.25),z+(R()-.5)*h*.25);c.castShadow=true;s.add(c);}}
+tree(-4.5,4.5,6.5);tree(21,3,6);tree(-10,-2,6);tree(-3,-3,5);
+// lamp
+const lp=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,5,8),new THREE.MeshStandardMaterial({color:0x333333}));lp.position.set(-1.5,2.5,3);lp.castShadow=true;s.add(lp);
+r.render(s,cam);
+const P=v=>{const q=new THREE.Vector3(...v).project(cam);return[+((q.x+1)/2*W).toFixed(1),+((1-q.y)/2*H).toFixed(1)]};
+const f=H/2/Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
+window.META={
+ lines:{x:[[P([-5,0,6]),P([1,0,6])],[P([-3,0,2]),P([4,0,2])]],
+        z:[[P([-1,0,8]),P([-1,0,3])],[P([3,0,6]),P([3,0,1])]]},
+ origin:P([0,0,0]),camH:1.6,trueF:f,
+ mask:[[-4.5,4.5,.165,2.7],[-1.5,3,.072,5.05]].map(([x,z,r,h])=>{const rt=new THREE.Vector3().crossVectors(new THREE.Vector3(x,0,z).sub(cam.position).setY(0).normalize(),new THREE.Vector3(0,1,0)).multiplyScalar(r*1.15);
+   return [P([x-rt.x,-.05,z-rt.z]),P([x+rt.x,-.05,z+rt.z]),P([x+rt.x,h,z+rt.z]),P([x-rt.x,h,z-rt.z])];})};
+window.IMG=r.domElement.toDataURL('image/jpeg',.9);
+window.DONE=true;
+</script></body></html>
