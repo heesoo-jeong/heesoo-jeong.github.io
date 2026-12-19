@@ -126,7 +126,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 0.9;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.VSMShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // VSM left dark blotches on the massing
 $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -153,7 +153,7 @@ const studio = new THREE.Group(); scene.add(studio);
 // key light = a big softbox. The path tracer uses the area light, the raster preview a soft-shadowed sun in the same spot
 const soft = new THREE.RectAreaLight(0xffffff, 22, 0.8, 0.8);
 const sun = new THREE.DirectionalLight(0xffffff, 2.6);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 9; sun.shadow.blurSamples = 16; sun.shadow.bias = -0.0004;
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.0015;
 sun.visible = false;
 const fill = new THREE.RectAreaLight(0xeef2ff, 1.2, 1.4, 1.0);
 scene.add(soft, sun, sun.target, fill);
@@ -360,9 +360,9 @@ const pathTracer = new WebGLPathTracer(renderer);
 pathTracer.bounces = 4;
 pathTracer.transmissiveBounces = 12;   // thin double-sided panes: too few and glass turns to black specks
 pathTracer.filterGlossyFactor = .5;
-pathTracer.minSamples = 3;
+pathTracer.minSamples = 32;          // keep the clean preview until the path-traced image is past its grainy start
 pathTracer.renderDelay = 250;
-pathTracer.fadeDuration = 600;
+pathTracer.fadeDuration = 1200;
 pathTracer.dynamicLowRes = false;   // raster preview (with soft shadows) while the camera moves
 pathTracer.tiles.set(2, 2);
 let quality = +(Q.get('q') || 0.75);
@@ -381,7 +381,9 @@ const denoiseQuad = new FullScreenQuad(denoise);
 pathTracer.renderToCanvasCallback = (target, r, quad) => {
   const s = pathTracer.samples;
   denoise.map = target.texture; denoise.opacity = quad.material.opacity; denoise.blending = quad.material.blending;
-  denoise.sigma = Math.max(0.6, 4.5 * (1 - s / 250)); denoise.threshold = 0.06; denoise.kSigma = 1;
+  // strong while the image is grainy, backing off as it converges
+  const k = Math.min(1, s / 220);
+  denoise.sigma = 6 - 5 * k; denoise.threshold = 0.35 - 0.29 * k; denoise.kSigma = 1.5;
   const ac = r.autoClear; r.autoClear = false;
   (s < 400 && !Q.has('nodn') ? denoiseQuad : quad).render(r);
   r.autoClear = ac;
@@ -504,7 +506,7 @@ function frame(t) {
     if (s !== lastSamples) {
       lastSamples = s;
       const live = $('pt').checked;
-      setStatus(!live ? '미리보기' : s === -2 ? '패스트레이서 셰이더 준비 중 (처음 한 번, 수십 초)' : s < 1 ? '움직이는 중' : s >= MAXS ? `<b>완성</b> · ${s} 샘플` : `사진 다듬는 중 <b>${s}</b>`);
+      setStatus(!live ? '미리보기' : s === -2 ? '패스트레이서 셰이더 준비 중 (처음 한 번, 수십 초)' : s < 1 ? '멈추면 사진처럼 다듬어요' : s >= MAXS ? `<b>완성</b> · ${s} 샘플` : s < pathTracer.minSamples ? `사진 만드는 중 <b>${Math.round(s / pathTracer.minSamples * 100)}%</b>` : `사진 다듬는 중 <b>${s}</b>`);
       $('bar').firstChild.style.width = live ? Math.min(100, s / MAXS * 100) + '%' : 0;
     }
   } else renderer.render(scene, camera);
