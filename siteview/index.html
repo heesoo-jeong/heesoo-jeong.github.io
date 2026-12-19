@@ -181,9 +181,6 @@ body.pv #pvBadge{display:block}
       <input id="pvZoom" type="range" min="-3" max="3" step="1" value="-2">
       <label class="chk"><input id="pvArrow" type="checkbox" checked> 이동 화살표 숨기기</label>
       <label class="chk"><input id="pvOcc" type="checkbox" checked> 앞에 있는 건물이 모델을 가리게</label>
-      <label class="chk"><input id="pvErase" type="checkbox"> 대지 안 기존 건물 지우기</label>
-      <div id="eraseWrap" hidden><div class="row"><span class="n" style="color:var(--mut);font-size:12.5px">지울 높이</span><input id="pvEraseH" type="range" min="3" max="30" step="0.5" value="10"><span class="val n" id="pvEraseHV">10 m</span><input class="n" id="pvEraseC" type="color" value="#dfe8f1"></div>
-      <p class="hint" style="margin-top:4px">4번의 대지 사각형 안을 이 높이까지 칠해서 기존 건물을 덮어요. 색은 뒤 하늘이나 벽 색에 맞춰 고르세요.</p></div>
       <details><summary style="font-weight:400;font-size:13px">어긋날 때 맞추기</summary>
         <label for="pvPan">방향 보정 <span class="val" id="pvPanV">0°</span></label>
         <input id="pvPan" type="range" min="-180" max="180" step="0.5" value="0">
@@ -649,21 +646,12 @@ function setOverlayScene(on){
     viewer.camera.frustum.fov=s.fov; viewer.camera.setView({destination:s.cam.d,orientation:{heading:s.cam.h,pitch:s.cam.p,roll:s.cam.r}});
     pv.saved=null; }
 }
-// Street-view masks. Drawn before the model in the same pass: "occluders" write depth only, so real
-// buildings nearer than the model hide it; the "eraser" paints the site box (up to a height) in one colour
-// without writing depth, so the model always draws over it.
-// Cesium turns depth writing back on for any opaque appearance, so override it on this one instance.
-function noDepthWrite(app){ app.getRenderState=()=>({depthTest:{enabled:true},depthMask:false}); return app; }
+// Street-view mask, drawn before the model in the same pass: "occluders" write depth only, so real
+// buildings nearer than the model hide it.
 function pvMasks(off){
   for(const q of pv.masks||[]) scene.primitives.remove(q); pv.masks=[];
   if(off||!pv.on&&!pv.saved) return;
   const add=q=>{ scene.primitives.add(q); scene.primitives.lowerToBottom(q); pv.masks.push(q); return q; };
-  if($('pvErase').checked){
-    const ll=clipCorners(), hgt=+$('pvEraseH').value;
-    add(new C.Primitive({geometryInstances:new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(ll.flat())),height:site.h-1,extrudedHeight:site.h+hgt,vertexFormat:C.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT}),
-      attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString($('pvEraseC').value))}}),
-      appearance:noDepthWrite(new C.PerInstanceColorAppearance({flat:true,translucent:false})),asynchronous:false,shadows:C.ShadowMode.DISABLED}));
-  }
   if($('pvOcc').checked){
     const depthOnly={colorMask:{red:false,green:false,blue:false,alpha:false},depthTest:{enabled:true},depthMask:true};
     if(ctx.tris){
@@ -708,8 +696,7 @@ $('pvOpa').oninput=pvOpacity;
 pvZoomUI();
 $('pvZoom').oninput=()=>{ pvZoomUI(); if(pv.on&&PV[pv.src].setZoom) PV[pv.src].setZoom(+$('pvZoom').value); };
 const pvArrowUI=()=>document.body.classList.toggle('pv-noarrow',$('pvArrow').checked); pvArrowUI(); $('pvArrow').onchange=pvArrowUI;
-['pvOcc','pvErase','pvEraseC'].forEach(id=>$(id).addEventListener('change',()=>{ $('eraseWrap').hidden=!$('pvErase').checked; if(pv.on) pvMasks(); }));
-$('pvEraseH').oninput=()=>{ $('pvEraseHV').textContent=$('pvEraseH').value+' m'; clearTimeout(pvMasks.t); pvMasks.t=setTimeout(()=>{ if(pv.on) pvMasks(); },120); };
+$('pvOcc').addEventListener('change',()=>{ if(pv.on) pvMasks(); });
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&pv.on&&!pickMode) closePano(); });
 
 // ---------- georeferenced projects (also reachable by URL: ?p=mokpo, or ?model=&lat=&lon=&head=) ----------
