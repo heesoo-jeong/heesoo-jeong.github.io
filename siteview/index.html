@@ -652,6 +652,8 @@ function setOverlayScene(on){
 // Street-view masks. Drawn before the model in the same pass: "occluders" write depth only, so real
 // buildings nearer than the model hide it; the "eraser" paints the site box (up to a height) in one colour
 // without writing depth, so the model always draws over it.
+// Cesium turns depth writing back on for any opaque appearance, so override it on this one instance.
+function noDepthWrite(app){ app.getRenderState=()=>({depthTest:{enabled:true},depthMask:false}); return app; }
 function pvMasks(off){
   for(const q of pv.masks||[]) scene.primitives.remove(q); pv.masks=[];
   if(off||!pv.on&&!pv.saved) return;
@@ -660,7 +662,7 @@ function pvMasks(off){
     const ll=clipCorners(), hgt=+$('pvEraseH').value;
     add(new C.Primitive({geometryInstances:new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(ll.flat())),height:site.h-1,extrudedHeight:site.h+hgt,vertexFormat:C.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT}),
       attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString($('pvEraseC').value))}}),
-      appearance:new C.PerInstanceColorAppearance({flat:true,translucent:false,renderState:{depthTest:{enabled:true},depthMask:false}}),asynchronous:false,shadows:C.ShadowMode.DISABLED}));
+      appearance:noDepthWrite(new C.PerInstanceColorAppearance({flat:true,translucent:false})),asynchronous:false,shadows:C.ShadowMode.DISABLED}));
   }
   if($('pvOcc').checked){
     const depthOnly={colorMask:{red:false,green:false,blue:false,alpha:false},depthTest:{enabled:true},depthMask:true};
