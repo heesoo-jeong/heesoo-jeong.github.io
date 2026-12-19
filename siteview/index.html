@@ -65,6 +65,7 @@ function status(msg,ms=4000){ const s=$('status'); s.textContent=msg; s.style.di
 // Mokpo: placed by matching the studio city model's street network to OSM roads (rotation -0.7°, scale 1.00, ~1-2 m).
 const PROJECTS={
   mokpo:{name:'목포 리모델링 아카이브',model:'../assets/models/mokpo-archive.glb',ctx:'../assets/models/mokpo-context.glb',lat:34.784436,lon:126.382613,
+    nudge:{e:0,n:2,u:-0.7}, // model-only offset in metres (east, north, up), checked against roadview
     street:{lat:34.784283,lon:126.382198}} // default roadview spot: the 만호로 corner, ~40 m south-west, sees the whole front
 };
 const pr=PROJECTS[new URLSearchParams(location.search).get('p')]||PROJECTS.mokpo;
@@ -91,9 +92,13 @@ viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({url:'h
 // ---------- model + context ----------
 const frame=C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(pr.lon,pr.lat,0));
 let model=null, ctxModel=null, ctxTris=null;
+// the building alone can be nudged; the context massing stays where the street network put it
+const q=new URLSearchParams(location.search), nd=Object.assign({e:0,n:0,u:0},pr.nudge);
+for(const k of ['e','n','u']) if(q.has('n'+k)) nd[k]=+q.get('n'+k)||0;
+const modelFrame=()=>C.Matrix4.multiplyByTranslation(frame,new C.Cartesian3(nd.e,nd.n,nd.u),new C.Matrix4());
 async function load(){
   status('모델 불러오는 중…',0);
-  model=scene.primitives.add(await C.Model.fromGltfAsync({url:pr.model,modelMatrix:frame,upAxis:C.Axis.Y,forwardAxis:C.Axis.X,shadows:C.ShadowMode.ENABLED}));
+  model=scene.primitives.add(await C.Model.fromGltfAsync({url:pr.model,modelMatrix:modelFrame(),upAxis:C.Axis.Y,forwardAxis:C.Axis.X,shadows:C.ShadowMode.ENABLED}));
   if(pr.ctx){
     ctxModel=scene.primitives.add(await C.Model.fromGltfAsync({url:pr.ctx,modelMatrix:frame,upAxis:C.Axis.Y,forwardAxis:C.Axis.X,shadows:C.ShadowMode.ENABLED}));
     // keep the context triangles too: in street view they become an invisible depth mask,
@@ -213,7 +218,7 @@ addEventListener('resize',()=>{ if(pv.rv) pv.rv.relayout(); });
 
 birdView(false);
 load().catch(e=>status('모델을 열지 못했어요: '+e.message,9000));
-window.__sv={viewer,pv,pr};
+window.__sv={viewer,pv,pr,nudge:(e,n,u)=>{Object.assign(nd,{e,n,u}); if(model) model.modelMatrix=modelFrame();}};
 }
 </script>
 </body>
