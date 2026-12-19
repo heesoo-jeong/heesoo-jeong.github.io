@@ -95,6 +95,12 @@ body.clean .card{display:none!important}
   <h2>보기</h2>
   <label class="check"><input type="checkbox" id="ctx" checked> 주변 건물 매스</label>
   <label class="check"><input type="checkbox" id="pt" checked> 멈추면 패스트레이싱</label>
+  <div class="seg txt" id="qual">
+    <button data-q="0.5">빠르게</button>
+    <button data-q="0.75" class="on">보통</button>
+    <button data-q="1">선명하게</button>
+  </div>
+  <p class="small">노트북 내장 그래픽이면 '빠르게'가 편해요.</p>
   <button class="btn dark wide" id="shot" style="margin-top:8px">사진 저장 (PNG)</button>
   <p class="small">glb 파일을 끌어다 놓으면 내 모델로 바꿔요 (단위 m).</p>
 </aside>
@@ -116,10 +122,9 @@ const SCALE = 1 / 200;                    // 1:200 model, so the camera's optics
 
 // ---------- renderer / scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: TEST });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1;
+renderer.toneMappingExposure = 0.9;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.VSMShadowMap;
 $('app').appendChild(renderer.domElement);
@@ -128,7 +133,7 @@ const scene = new THREE.Scene();
 const sky = new GradientEquirectTexture(512);
 sky.topColor.set(0xf4f2ee); sky.bottomColor.set(0x6f6c67); sky.exponent = 1.2; sky.update();
 scene.background = sky; scene.environment = sky;
-scene.environmentIntensity = 0.32; scene.backgroundIntensity = 0.75;
+scene.environmentIntensity = 0.22; scene.backgroundIntensity = 0.7;
 
 const camera = new PhysicalCamera(32, 1, 0.005, 50);
 camera.apertureBlades = 6;
@@ -146,7 +151,7 @@ const studio = new THREE.Group(); scene.add(studio);
 }
 
 // key light = a big softbox. The path tracer uses the area light, the raster preview a soft-shadowed sun in the same spot
-const soft = new THREE.RectAreaLight(0xfff3e4, 42, 0.4, 0.4);
+const soft = new THREE.RectAreaLight(0xfffaf2, 22, 0.8, 0.8);
 const sun = new THREE.DirectionalLight(0xfff6ea, 2.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 9; sun.shadow.blurSamples = 16; sun.shadow.bias = -0.0004;
 sun.visible = false;
@@ -222,7 +227,7 @@ const PRESETS = {
     mid: mat({ color: 0xe9e8e4, map: T.foam, roughness: .95 }),
     accent: mat({ color: 0xd9d6cf, map: T.foam, roughness: .95 }),
     dark: mat({ color: 0x3a3a3a, roughness: .8 }),
-    glass: mat({ color: 0xffffff, transmission: 1, roughness: .35, thickness: .002, ior: 1.49 }),   // frosted acrylic
+    glass: mat({ color: 0xffffff, transmission: 1, roughness: .08, thickness: .002, ior: 1.49 }),   // acrylic
     base: mat({ color: 0xf2f1ed, map: T.foam, roughness: .95 }),
     ctx: mat({ color: 0xe2e0da, map: T.foam, roughness: .95 }),
   }),
@@ -352,14 +357,17 @@ async function loadContext(url, bw, bd, raw) {
 
 // ---------- path tracer ----------
 const pathTracer = new WebGLPathTracer(renderer);
-pathTracer.bounces = 6;
-pathTracer.transmissiveBounces = 8;
+pathTracer.bounces = 4;
+pathTracer.transmissiveBounces = 4;
 pathTracer.filterGlossyFactor = .5;
 pathTracer.minSamples = 3;
 pathTracer.renderDelay = 250;
 pathTracer.fadeDuration = 600;
 pathTracer.dynamicLowRes = false;   // raster preview (with soft shadows) while the camera moves
 pathTracer.tiles.set(2, 2);
+let quality = +(Q.get('q') || 0.75);
+// lower quality = smaller canvas, stretched by CSS (the path tracer's own renderScale < 1 leaves a maze-like noise pattern)
+function applyQuality() { renderer.setPixelRatio(quality * Math.min(devicePixelRatio, 2)); resize(); document.querySelectorAll('#qual button').forEach(b => b.classList.toggle('on', +b.dataset.q === quality)); }
 pathTracer.rasterizeSceneCallback = (s, c) => {
   soft.visible = fill.visible = false; sun.visible = true;
   renderer.render(s, c);
@@ -371,9 +379,9 @@ const denoiseQuad = new FullScreenQuad(denoise);
 pathTracer.renderToCanvasCallback = (target, r, quad) => {
   const s = pathTracer.samples;
   denoise.map = target.texture; denoise.opacity = quad.material.opacity; denoise.blending = quad.material.blending;
-  denoise.sigma = Math.max(0.6, 4.5 * (1 - s / 250)); denoise.threshold = 0.035; denoise.kSigma = 1;
+  denoise.sigma = Math.max(0.6, 4.5 * (1 - s / 250)); denoise.threshold = 0.06; denoise.kSigma = 1;
   const ac = r.autoClear; r.autoClear = false;
-  (s < 400 ? denoiseQuad : quad).render(r);
+  (s < 400 && !Q.has('nodn') ? denoiseQuad : quad).render(r);
   r.autoClear = ac;
 };
 let ptReady = false;
@@ -435,8 +443,9 @@ document.querySelectorAll('#views button').forEach(b => b.onclick = () => setVie
 $('fstop').oninput = updateFocus;
 const relight = () => { placeLights(); if (ptReady) { pathTracer.updateLights(); kick(); } };
 $('lightdir').oninput = relight; $('lighth').oninput = relight;
-$('expo').oninput = () => { renderer.toneMappingExposure = Math.pow(2, +$('expo').value / 100 * 1.5); $('expov').value = (+$('expo').value / 100 * 1.5).toFixed(1); if (ptReady) pathTracer.reset(); };
+$('expo').oninput = () => { renderer.toneMappingExposure = 0.9 * Math.pow(2, +$('expo').value / 100 * 1.5); $('expov').value = (+$('expo').value / 100 * 1.5).toFixed(1); if (ptReady) pathTracer.reset(); };
 $('ctx').onchange = async () => { ctxGroup.visible = $('ctx').checked; if (ptReady) await rebuildPT(); };
+document.querySelectorAll('#qual button').forEach(b => b.onclick = () => { quality = +b.dataset.q; applyQuality(); pathTracer.reset(); });
 $('pt').onchange = () => { pathTracer.enablePathTracing = $('pt').checked; kick(); };
 
 // tap (not drag) = focus there
@@ -477,7 +486,15 @@ addEventListener('drop', async e => {
 
 // ---------- loop ----------
 const MAXS = 600;
-function frame() {
+let lastT = 0, slow = 0, fast = 0;
+function frame(t) {
+  const dt = t - lastT; lastT = t;
+  if (ptReady && pathTracer.samples > 1 && !pathTracer.pausePathTracing) {   // split each sample into more tiles if frames crawl
+    if (dt > 90) slow++; else if (dt < 25) fast++;
+    const n = pathTracer.tiles.x;
+    if (slow > 8 && n < 4) { pathTracer.tiles.set(n + 1, n + 1); slow = fast = 0; }
+    if (fast > 60 && n > 1) { pathTracer.tiles.set(n - 1, n - 1); slow = fast = 0; }
+  }
   controls.update();
   if (ptReady) {
     if (pathTracer.samples < MAXS || !$('pt').checked) pathTracer.renderSample();
@@ -494,7 +511,7 @@ function frame() {
 
 // ---------- boot ----------
 (async () => {
-  resize();
+  resize(); applyQuality();
   applyPreset(presetName);
   await loadModel('../assets/models/mokpo-archive.glb', { ctx: '../assets/models/mokpo-context.glb' });
   placeLights();
