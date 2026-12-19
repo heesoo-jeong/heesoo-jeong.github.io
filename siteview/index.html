@@ -58,6 +58,7 @@ button.on{outline:2px solid var(--acc)}
 #gallery a{color:var(--txt)}
 #pano{position:absolute;inset:0;display:none;background:#000}
 body.pv #pano{display:block}
+body.pv-noarrow #pano [id^="_ar_"],body.pv-noarrow #pano [id^="_at_"]{display:none!important}
 body.pv #view{pointer-events:none}
 body.pv #gallery{display:none}
 body.pv #shot{opacity:.4;pointer-events:none}
@@ -176,6 +177,13 @@ body.pv #pvBadge{display:block}
       <input id="camH" type="range" min="1" max="5" step="0.1" value="2.5">
       <label for="pvOpa">모델 진하기 <span class="val" id="pvOpaV">100%</span></label>
       <input id="pvOpa" type="range" min="0.2" max="1" step="0.05" value="1">
+      <label for="pvZoom">화각 (넓게 ↔ 좁게) <span class="val" id="pvZoomV">80°</span></label>
+      <input id="pvZoom" type="range" min="-3" max="3" step="1" value="-2">
+      <label class="chk"><input id="pvArrow" type="checkbox" checked> 이동 화살표 숨기기</label>
+      <label class="chk"><input id="pvOcc" type="checkbox" checked> 앞에 있는 건물이 모델을 가리게</label>
+      <label class="chk"><input id="pvErase" type="checkbox"> 대지 안 기존 건물 지우기</label>
+      <div id="eraseWrap" hidden><div class="row"><span class="n" style="color:var(--mut);font-size:12.5px">지울 높이</span><input id="pvEraseH" type="range" min="3" max="30" step="0.5" value="10"><span class="val n" id="pvEraseHV">10 m</span><input class="n" id="pvEraseC" type="color" value="#dfe8f1"></div>
+      <p class="hint" style="margin-top:4px">4번의 대지 사각형 안을 이 높이까지 칠해서 기존 건물을 덮어요. 색은 뒤 하늘이나 벽 색에 맞춰 고르세요.</p></div>
       <details><summary style="font-weight:400;font-size:13px">어긋날 때 맞추기</summary>
         <label for="pvPan">방향 보정 <span class="val" id="pvPanV">0°</span></label>
         <input id="pvPan" type="range" min="-180" max="180" step="0.5" value="0">
@@ -185,6 +193,7 @@ body.pv #pvBadge{display:block}
         <select id="pvFovAxis"><option value="h">가로</option><option value="v">세로</option></select>
         <label class="chk"><input id="pvTiltInv" type="checkbox"> 위아래 기울기 반대로</label>
       </details>
+      <p class="hint">앞 건물 가리기는 주변 매스(프로젝트 주변 모델, 없으면 OSM 매스)를 투명하게 깔아서 써요. 매스가 실제와 다르면 어긋날 수 있어요.</p>
       <p class="hint">거리뷰는 화면에서 보기만 해요. 지도 약관상 거리뷰 화면은 저장하지 않습니다. 포폴용 이미지는 직접 찍은 현장 사진으로 뽑으세요 (/match).</p>
     </details>
   </div>
@@ -589,15 +598,16 @@ const PV={
       // face the model from where the roadview was taken
       kakao.maps.event.addListener(pv.rv,'init',()=>{ const w=this.where(); if(!w) return;
         const g=new C.EllipsoidGeodesic(C.Cartographic.fromDegrees(w.lng,w.lat),C.Cartographic.fromDegrees(site.lon,site.lat));
-        pv.rv.setViewpoint({pan:(C.Math.toDegrees(g.startHeading)+360)%360,tilt:0,zoom:0}); });
+        pv.rv.setViewpoint({pan:(C.Math.toDegrees(g.startHeading)+360)%360,tilt:0,zoom:+$('pvZoom').value}); });
       this.resize(); },
     resize(){ if(pv.rv) pv.rv.relayout(); },
     where(){ const c=pv.rv&&pv.rv.getPanoId&&pv.rv.getPanoId()&&pv.rv.getPosition(); return c?{lat:c.getLat(),lng:c.getLng()}:null; },
-    // Kakao gives an integer zoom instead of an angle. Measured on a real roadview (Dec 2026): the vertical
-    // angle stays fixed when the window changes shape, ~62° at zoom 0, and each zoom step is ~1.3× tighter.
-    // Kakao's tilt is positive when looking down, so it is flipped. Checked against OSM masses on Sejong-daero.
-    view(){ const v=pv.rv&&pv.rv.getViewpoint(); if(!v) return null; const z=+v.zoom||0;
-      return {pan:+v.pan||0,tilt:-(+v.tilt||0),axis:'v',fov:C.Math.toDegrees(2*Math.atan(Math.tan(C.Math.toRadians(31))/Math.pow(1.3,z)))}; }
+    // Kakao gives an integer zoom (-3..3) instead of an angle. Measured on real roadviews (Dec 2026, fitting
+    // pan pairs): the vertical angle stays fixed when the window changes shape and is 60° at zoom 0, 70° at -1,
+    // 90° at -3, i.e. 60 - 10·zoom. Kakao's tilt is positive when looking down, so it is flipped.
+    view(){ const v=pv.rv&&pv.rv.getViewpoint(); if(!v) return null; const z=Math.max(-3,Math.min(3,+v.zoom||0));
+      return {pan:+v.pan||0,tilt:-(+v.tilt||0),axis:'v',zoom:z,fov:60-10*z}; },
+    setZoom(z){ const v=pv.rv&&pv.rv.getViewpoint(); if(v) pv.rv.setViewpoint({pan:v.pan,tilt:v.tilt,zoom:z}); }
   }
 };
 function pvSync(){
@@ -614,6 +624,7 @@ function pvSync(){
   const vertical=(pov.axis||$('pvFovAxis').value)==='v';
   if(vertical&&asp>1) f=2*Math.atan(Math.tan(f/2)*asp); else if(!vertical&&asp<1) f=2*Math.atan(Math.tan(f/2)/asp);
   viewer.camera.frustum.fov=Math.min(f,C.Math.toRadians(170));
+  if(pov.zoom!==undefined && pov.zoom!==+$('pvZoom').value){ $('pvZoom').value=pov.zoom; pvZoomUI(); }
   const key=p.lat.toFixed(6)+','+p.lng.toFixed(6);
   if(key!==pv.lastKey){ pv.lastKey=key;
     const g=new C.EllipsoidGeodesic(C.Cartographic.fromDegrees(p.lng,p.lat),C.Cartographic.fromDegrees(site.lon,site.lat));
@@ -628,13 +639,41 @@ function setOverlayScene(on){
     scene.globe.show=false; if(scene.skyBox)scene.skyBox.show=false; if(scene.skyAtmosphere)scene.skyAtmosphere.show=false;
     if(scene.sun)scene.sun.show=false; if(scene.moon)scene.moon.show=false; scene.fog.enabled=false;
     scene.backgroundColor=C.Color.TRANSPARENT; viewer.entities.show=false;
-  } else if(pv.saved){ const s=pv.saved;
+    pvMasks();
+    if(site.model&&site.model.imageBasedLighting) site.model.imageBasedLighting.imageBasedLightingFactor=new C.Cartesian2(0.45,0.45); // no sky behind it: less washed-out
+  } else if(pv.saved){ const s=pv.saved; pvMasks(true);
+    if(site.model&&site.model.imageBasedLighting) site.model.imageBasedLighting.imageBasedLightingFactor=new C.Cartesian2(1,1);
     scene.globe.show=s.globe; if(scene.skyBox)scene.skyBox.show=s.sky; if(scene.skyAtmosphere)scene.skyAtmosphere.show=s.atm;
     if(scene.sun)scene.sun.show=s.sun; if(scene.moon)scene.moon.show=s.moon; scene.fog.enabled=s.fog;
     scene.backgroundColor=s.bg; viewer.entities.show=s.ents; s.prims.forEach(([q,v])=>q.show=v);
     viewer.camera.frustum.fov=s.fov; viewer.camera.setView({destination:s.cam.d,orientation:{heading:s.cam.h,pitch:s.cam.p,roll:s.cam.r}});
     pv.saved=null; }
 }
+// Street-view masks. Drawn before the model in the same pass: "occluders" write depth only, so real
+// buildings nearer than the model hide it; the "eraser" paints the site box (up to a height) in one colour
+// without writing depth, so the model always draws over it.
+function pvMasks(off){
+  for(const q of pv.masks||[]) scene.primitives.remove(q); pv.masks=[];
+  if(off||!pv.on&&!pv.saved) return;
+  const add=q=>{ scene.primitives.add(q); scene.primitives.lowerToBottom(q); pv.masks.push(q); return q; };
+  if($('pvErase').checked){
+    const ll=clipCorners(), hgt=+$('pvEraseH').value;
+    add(new C.Primitive({geometryInstances:new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(ll.flat())),height:site.h-1,extrudedHeight:site.h+hgt,vertexFormat:C.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT}),
+      attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.fromCssColorString($('pvEraseC').value))}}),
+      appearance:new C.PerInstanceColorAppearance({flat:true,translucent:false,renderState:{depthTest:{enabled:true},depthMask:false}}),asynchronous:false,shadows:C.ShadowMode.DISABLED}));
+  }
+  if($('pvOcc').checked){
+    const depthOnly={colorMask:{red:false,green:false,blue:false,alpha:false},depthTest:{enabled:true},depthMask:true};
+    if(ctx.tris){
+      add(new C.Primitive({geometryInstances:new C.GeometryInstance({geometry:ctx.tris,modelMatrix:ctx.frame}),
+        appearance:new C.PerInstanceColorAppearance({flat:true,translucent:false,renderState:depthOnly}),asynchronous:false,shadows:C.ShadowMode.DISABLED}));
+    } else if(osmData.length){
+      const inst=[]; for(const b of osmData){ if(insideClip(b.cx,b.cy)) continue; try{ inst.push(new C.GeometryInstance({geometry:new C.PolygonGeometry({polygonHierarchy:new C.PolygonHierarchy(C.Cartesian3.fromDegreesArray(b.pts)),height:b.base+b.mh,extrudedHeight:b.base+b.h,vertexFormat:C.PerInstanceColorAppearance.FLAT_VERTEX_FORMAT}),attributes:{color:C.ColorGeometryInstanceAttribute.fromColor(C.Color.WHITE)}})); }catch(e){} }
+      if(inst.length) add(new C.Primitive({geometryInstances:inst,appearance:new C.PerInstanceColorAppearance({flat:true,translucent:false,renderState:depthOnly}),asynchronous:false,shadows:C.ShadowMode.DISABLED}));
+    }
+  }
+}
+function pvZoomUI(){ $('pvZoomV').textContent=(60-10*+$('pvZoom').value)+'°'; }
 function pvOpacity(){ const a=+$('pvOpa').value; $('pvOpaV').textContent=Math.round(a*100)+'%'; if(site.model){ site.model.color=C.Color.WHITE.withAlpha(a); site.model.colorBlendMode=C.ColorBlendMode.MIX; site.model.colorBlendAmount=0; } }
 async function openPano(){
   const src=$('pvSrc').value;
@@ -664,15 +703,44 @@ $('pvOpen').onclick=openPano; $('pvClose').onclick=closePano;
 $('camH').oninput=()=>$('camHV').textContent=(+$('camH').value).toFixed(1)+' m';
 $('pvPan').oninput=()=>$('pvPanV').textContent=$('pvPan').value+'°';
 $('pvOpa').oninput=pvOpacity;
+pvZoomUI();
+$('pvZoom').oninput=()=>{ pvZoomUI(); if(pv.on&&PV[pv.src].setZoom) PV[pv.src].setZoom(+$('pvZoom').value); };
+const pvArrowUI=()=>document.body.classList.toggle('pv-noarrow',$('pvArrow').checked); pvArrowUI(); $('pvArrow').onchange=pvArrowUI;
+['pvOcc','pvErase','pvEraseC'].forEach(id=>$(id).addEventListener('change',()=>{ $('eraseWrap').hidden=!$('pvErase').checked; if(pv.on) pvMasks(); }));
+$('pvEraseH').oninput=()=>{ $('pvEraseHV').textContent=$('pvEraseH').value+' m'; clearTimeout(pvMasks.t); pvMasks.t=setTimeout(()=>{ if(pv.on) pvMasks(); },120); };
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&pv.on&&!pickMode) closePano(); });
 
 // ---------- georeferenced projects (also reachable by URL: ?p=mokpo, or ?model=&lat=&lon=&head=) ----------
 // Models here are already in metres, Y-up, origin = footprint centre at ground, +X east, -Z north.
 const PROJECTS={
   mokpo:{name:'목포 리모델링 아카이브 (2025)',model:'../assets/models/mokpo-archive.glb',lat:34.784436,lon:126.382613,head:0,cw:46,cd:31,
-    note:'모델 속 도시 도로망을 OSM 도로와 맞춰서 놓았어요 (오차 1–2 m).'}
+    ctx:'../assets/models/mokpo-context.glb',
+    note:'모델 속 도시 도로망을 OSM 도로와 맞춰서 놓았어요 (오차 1–2 m). 주변 매스는 설계 때 쓴 도시 모델이에요.'}
 };
 for(const [k,v] of Object.entries(PROJECTS)){ const o=document.createElement('option'); o.value=k; o.textContent=v.name; $('proj').appendChild(o); }
+// Project context: a georeferenced glb of the surrounding city (same frame as the project model, but fixed
+// at the project's own anchor). Shown shaded in the 3D view; its triangles are also kept as an invisible
+// depth mask for the street view, so real buildings in front can hide the model.
+const ctx={model:null,tris:null,frame:null};
+function clearCtx(){ if(ctx.model){ scene.primitives.remove(ctx.model); } ctx.model=ctx.tris=ctx.frame=null; }
+async function loadCtx(pr){
+  clearCtx(); if(!pr.ctx) return;
+  const url=new URL(pr.ctx,location.href).href;
+  ctx.frame=C.Transforms.eastNorthUpToFixedFrame(C.Cartesian3.fromDegrees(pr.lon,pr.lat,site.h));
+  ctx.model=scene.primitives.add(await C.Model.fromGltfAsync({url,modelMatrix:ctx.frame,upAxis:C.Axis.Y,forwardAxis:C.Axis.X,shadows:C.ShadowMode.CAST_ONLY,
+    color:C.Color.fromCssColorString($('massColor').value),colorBlendMode:C.ColorBlendMode.MIX,colorBlendAmount:0.85}));
+  try{ // read POSITION + indices of the first primitive straight from the glb
+    const buf=await (await fetch(url)).arrayBuffer(), dv=new DataView(buf), jl=dv.getUint32(12,true);
+    const j=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))), bin=20+jl+8;
+    const acc=i=>{ const a=j.accessors[i], bv=j.bufferViews[a.bufferView], off=bin+(bv.byteOffset||0)+(a.byteOffset||0);
+      const T={5126:Float32Array,5125:Uint32Array,5123:Uint16Array}[a.componentType], n=a.count*({VEC3:3,SCALAR:1}[a.type]);
+      return new T(buf.slice(off,off+n*T.BYTES_PER_ELEMENT)); };
+    const pm=j.meshes[0].primitives[0], P=acc(pm.attributes.POSITION), I=acc(pm.indices);
+    const E=new Float64Array(P.length); for(let i=0;i<P.length;i+=3){ E[i]=P[i]; E[i+1]=-P[i+2]; E[i+2]=P[i+1]; } // glTF Y-up -> east,north,up
+    ctx.tris=new C.Geometry({attributes:{position:new C.GeometryAttribute({componentDatatype:C.ComponentDatatype.DOUBLE,componentsPerAttribute:3,values:E})},
+      indices:I,primitiveType:C.PrimitiveType.TRIANGLES,boundingSphere:C.BoundingSphere.fromVertices(E)});
+  }catch(e){ console.warn('context mask',e); }
+}
 async function openProject(pr){
   site.isDemo=false; site.geo=pr; $('unit').value=String(pr.unit||1); $('axis').value=pr.axis||'Y'; $('center').checked=false;
   site.heading=+pr.head||0; $('head').value=site.heading; $('headV').textContent=site.heading+'°';
@@ -680,7 +748,7 @@ async function openProject(pr){
   flyTo(pr.lon,pr.lat); await groundHeight();
   site.url=new URL(pr.model,location.href).href; await loadModel(site.url,false);
   if(pr.note) status(pr.note,7000);
-  if(pr.ctx!==false) loadContext();
+  if(pr.ctx){ await clearContext(); await loadCtx(pr); } else { clearCtx(); loadContext(); }
 }
 $('projGo').onclick=()=>{ const k=$('proj').value; if(PROJECTS[k]) openProject(PROJECTS[k]); };
 
