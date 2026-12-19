@@ -89,7 +89,7 @@ body.clean .card{display:none!important}
   </div>
   <div class="range-row"><label for="fstop">흐림</label><input id="fstop" type="range" min="0" max="100" value="62"><output id="fstopv"></output></div>
   <h2>조명</h2>
-  <div class="range-row"><label for="lightdir">방향</label><input id="lightdir" type="range" min="0" max="360" value="215"><output id="lightdirv"></output></div>
+  <div class="range-row"><label for="lightdir">방향</label><input id="lightdir" type="range" min="0" max="360" value="300"><output id="lightdirv"></output></div>
   <div class="range-row"><label for="lighth">높이</label><input id="lighth" type="range" min="10" max="80" value="42"><output id="lighthv"></output></div>
   <div class="range-row"><label for="expo">밝기</label><input id="expo" type="range" min="-100" max="100" value="0"><output id="expov"></output></div>
   <h2>보기</h2>
@@ -131,7 +131,7 @@ $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const sky = new GradientEquirectTexture(512);
-sky.topColor.set(0xf4f2ee); sky.bottomColor.set(0x6f6c67); sky.exponent = 1.2; sky.update();
+sky.topColor.set(0xf3f3f1); sky.bottomColor.set(0x6d6d6b); sky.exponent = 1.2; sky.update();
 scene.background = sky; scene.environment = sky;
 scene.environmentIntensity = 0.22; scene.backgroundIntensity = 0.7;
 
@@ -146,12 +146,12 @@ controls.maxPolarAngle = Math.PI * 0.495;
 const studio = new THREE.Group(); scene.add(studio);
 {
   const g = new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2);
-  const m = new THREE.MeshStandardMaterial({ color: 0xc9c5bd, roughness: 0.95 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xc4c3c0, roughness: 0.95 });
   const floor = new THREE.Mesh(g, m); floor.position.y = -0.02; floor.receiveShadow = true; studio.add(floor);
 }
 
 // key light = a big softbox. The path tracer uses the area light, the raster preview a soft-shadowed sun in the same spot
-const soft = new THREE.RectAreaLight(0xfffaf2, 22, 0.8, 0.8);
+const soft = new THREE.RectAreaLight(0xffffff, 22, 0.8, 0.8);
 const sun = new THREE.DirectionalLight(0xfff6ea, 2.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 9; sun.shadow.blurSamples = 16; sun.shadow.bias = -0.0004;
 sun.visible = false;
@@ -223,7 +223,7 @@ const mat = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: .9,
 // roles: main (light walls), mid (grey), accent (brick/red), dark (black), glass, base (board), ctx (context masses)
 const PRESETS = {
   foam: () => ({
-    main: mat({ color: 0xf6f5f1, map: tex('foam', () => foamTex('#f7f6f2', 1)), roughness: .95, sheen: .2, sheenRoughness: .9 }),
+    main: mat({ color: 0xf8f8f7, map: tex('foam', () => foamTex('#f7f7f6', 1)), roughness: .95, sheen: .2, sheenRoughness: .9 }),
     mid: mat({ color: 0xe9e8e4, map: T.foam, roughness: .95 }),
     accent: mat({ color: 0xd9d6cf, map: T.foam, roughness: .95 }),
     dark: mat({ color: 0x3a3a3a, roughness: .8 }),
@@ -358,7 +358,7 @@ async function loadContext(url, bw, bd, raw) {
 // ---------- path tracer ----------
 const pathTracer = new WebGLPathTracer(renderer);
 pathTracer.bounces = 4;
-pathTracer.transmissiveBounces = 4;
+pathTracer.transmissiveBounces = 12;   // thin double-sided panes: too few and glass turns to black specks
 pathTracer.filterGlossyFactor = .5;
 pathTracer.minSamples = 3;
 pathTracer.renderDelay = 250;
