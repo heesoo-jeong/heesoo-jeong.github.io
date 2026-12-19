@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Translations — small browser tools by heesoo that move architecture between the physical model, the real site and the screen.">
+<title>Lab — Translations — heesoo</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
+<script>/* GoatCounter: top-level visits only */if(window.top===window){var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://heesoojeong.goatcounter.com/count";document.head.appendChild(g)}</script>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f5f5f0;--ink:#121212;--mute:#6b6b64;--line:#bdbdb4}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,'Helvetica Neue','Pretendard Variable','Malgun Gothic',sans-serif;font-size:14px;line-height:1.5}
+a{color:inherit;text-decoration:none}
+a:hover{opacity:.65}
+a:focus-visible{outline:2px solid #354dff;outline-offset:4px}
+.ko{font-family:'Pretendard Variable',Pretendard,'Malgun Gothic',sans-serif;color:var(--mute)}
+
+.top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;height:58px;padding:0 24px;background:var(--paper)}
+.top .name{font-size:17px;font-weight:700;letter-spacing:-.6px}
+.top nav{display:flex;gap:32px;font-size:16px}
+.top nav [aria-current]{border-bottom:1px solid}
+
+.intro{display:grid;grid-template-columns:1fr 1fr;gap:40px;padding:56px 24px 72px;border-top:1px solid var(--line)}
+.intro .kicker{font-size:13px;margin:0 0 18px}
+.intro h1{margin:0;font-size:clamp(64px,10vw,180px);line-height:.9;letter-spacing:-.07em;font-weight:700}
+.thesis{align-self:end;max-width:560px}
+.thesis p{margin:0 0 14px;font-size:clamp(18px,1.6vw,24px);line-height:1.3;letter-spacing:-.02em}
+.thesis p.ko{font-size:15px;line-height:1.6;letter-spacing:0}
+.thesis .lines{margin-top:28px;padding-top:16px;border-top:1px solid;font-size:13px;line-height:1.8}
+
+/* 2×2 matrix: rows = object / context, columns = physical→digital / digital→physical */
+.matrix{display:grid;grid-template-columns:120px 1fr 1fr;padding:0 24px 40px}
+.axis{font-size:12px;letter-spacing:.02em;padding:12px 0;border-top:1px solid}
+.axis b{font-size:15px;letter-spacing:-.02em}
+.axis.col{padding-right:20px}
+.axis.row{border-top:1px solid;padding-right:16px;writing-mode:horizontal-tb}
+.corner{border-top:1px solid}
+.tool{border-top:1px solid;padding:12px 20px 56px 0;display:flex;flex-direction:column}
+.tool+.tool{padding-left:20px;border-left:1px solid var(--line)}
+.tool .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+.tool .no{font-size:13px}
+.tool .state{font-size:11px;border:1px solid;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.tool .state.wip{border-style:dashed;color:var(--mute)}
+.tool figure{margin:0 0 16px;aspect-ratio:16/10;overflow:hidden;background:#e3e2da;position:relative}
+.tool figure img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s}
+.tool a.media:hover{opacity:1}
+.tool a.media:hover img{transform:scale(1.02)}
+.tool figcaption{position:absolute;left:10px;bottom:8px;font-size:11px;background:rgba(245,245,240,.88);padding:2px 6px}
+.tool h2{margin:0 0 4px;font-size:clamp(26px,2.6vw,42px);line-height:1;letter-spacing:-.05em;font-weight:700}
+.tool .one{margin:6px 0 0;font-size:17px;line-height:1.3;letter-spacing:-.01em}
+.tool .one.ko{font-size:14px;margin-top:4px}
+.tool dl{display:grid;grid-template-columns:64px 1fr;gap:8px 14px;margin:20px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:13px}
+.tool dt{color:var(--mute)}
+.tool dd{margin:0}
+.tool dd .ko{display:block;font-size:12px;margin-top:2px}
+.tool .open{margin-top:auto;padding-top:20px;font-size:15px;font-weight:700;letter-spacing:-.02em}
+.tool .open span{font-weight:400;color:var(--mute);font-size:12px;margin-left:8px}
+
+.loop{padding:0 24px 64px;display:grid;grid-template-columns:120px 1fr;gap:0}
+.loop .axis{border-top:1px solid}
+.loop p{margin:0;padding:12px 0 0;border-top:1px solid;font-size:clamp(20px,2.2vw,34px);line-height:1.2;letter-spacing:-.04em}
+.loop p .ko{display:block;font-size:14px;letter-spacing:0;margin-top:10px;line-height:1.6}
+
+footer{display:flex;justify-content:space-between;gap:20px;border-top:1px solid;margin:0 24px;padding:16px 0 40px;font-size:12px}
+
+@media(max-width:900px){
+.top{height:54px;padding:0 16px}.top nav{gap:20px;font-size:14px}
+.intro{grid-template-columns:1fr;padding:32px 16px 48px;gap:28px}
+.matrix{grid-template-columns:1fr;padding:0 16px 24px}
+.matrix .corner,.matrix .axis.col{display:none}
+.axis.row{padding:12px 0}
+.tool,.tool+.tool{padding:12px 0 44px;border-left:0}
+.loop{grid-template-columns:1fr;padding:0 16px 48px}
+.loop .axis{display:none}
+footer{margin:0 16px;flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+<a class="name" href="../">heesoo</a>
+<nav aria-label="Menu"><a href="../#index">Projects</a><a href="./" aria-current="page">Lab</a><a href="../#about">About</a></nav>
+</header>
+
+<main>
+<section class="intro">
+<div>
+<p class="kicker">Lab · Tools 2026</p>
+<h1>Trans&shy;lations</h1>
+</div>
+<div class="thesis">
+<p>Architects keep moving between three things: the model on the table, the site outside, and the model on the screen. Each move loses something. These are small browser tools that make the moves shorter.</p>
+<p class="ko">건축은 늘 책상 위의 모형, 바깥의 대지, 화면 속의 모델 사이를 오간다. 옮길 때마다 무언가가 빠진다. 여기 있는 도구들은 그 왕복을 짧게 만드는, 브라우저에서 바로 돌아가는 작은 도구들이다.</p>
+<div class="lines">The model goes onto the screen. The screen looks like a model.<br>The site comes into the screen. The proposal goes into the site.</div>
+</div>
+</section>
+
+<section class="matrix" aria-label="Four tools on two axes">
+<div class="corner"></div>
+<div class="axis col"><b>Physical → Digital</b><br><span class="ko">현실을 화면으로</span></div>
+<div class="axis col"><b>Digital → Physical</b><br><span class="ko">화면을 현실처럼</span></div>
+
+<div class="axis row"><b>Object</b><br><span class="ko">모형</span></div>
+<article class="tool" id="scan">
+<div class="head"><span class="no">01</span><span class="state">Working prototype</span></div>
+<a class="media" href="../scan/"><figure><img src="img/scan.webp" alt="A hand-made massing model on a cork base, reconstructed as a rotatable 3D scan in the browser" loading="lazy"><figcaption>Demo scan</figcaption></figure></a>
+<h2>Model Scan</h2>
+<p class="one">Walk around a physical model with a phone. Get a 3D model you can turn on the web.</p>
+<p class="one ko">손모형을 폰으로 한 바퀴 찍으면, 웹에서 돌려 볼 수 있는 3D가 된다.</p>
+<dl>
+<dt>Why</dt><dd>Model photos are flat and fixed to one angle. A jury, or a portfolio reader, never gets to walk around the model.<span class="ko">모형 사진은 한 각도에 고정된다. 보는 사람은 모형 주위를 돌아볼 수 없다.</span></dd>
+<dt>How</dt><dd>Video or photos → camera solve → 3D Gaussian splat, all inside the browser tab. Nothing is uploaded.<span class="ko">영상·사진 → 카메라 위치 계산 → 3D 가우시안 스플랫. 전부 브라우저 안에서, 업로드 없이.</span></dd>
+</dl>
+<a class="open" href="../scan/">Open tool ↗<span>/scan</span></a>
+</article>
+<article class="tool" id="model">
+<div class="head"><span class="no">02</span><span class="state wip">In development</span></div>
+<figure><img src="img/model.webp" alt="Concept preview: a digital massing rendered as a white foam-board model on a wooden base" loading="lazy"><figcaption>Concept preview</figcaption></figure>
+<h2>Model Render</h2>
+<p class="one">Drop in a 3D file. See it as a foam-board and wood model, with exact geometry, in real time.</p>
+<p class="one ko">3D 파일을 올리면, 형태는 그대로 두고 폼보드·나무 모형처럼 보여 준다.</p>
+<dl>
+<dt>Why</dt><dd>A physical model reads faster than a render, but it takes days to build and cannot be updated. AI image tools fake the look and bend the geometry.<span class="ko">모형은 렌더보다 빨리 읽히지만 만드는 데 며칠이 걸리고 고칠 수 없다. AI 이미지는 느낌만 흉내 내고 형태를 바꾼다.</span></dd>
+<dt>How</dt><dd>Real-time 3D in the browser with model-making materials: foam board, basswood, acrylic, cork. Rotate, export, embed.<span class="ko">브라우저 실시간 3D + 모형 재료(폼보드·발사·아크릴·코르크). 돌려 보고, 저장하고, 임베드.</span></dd>
+</dl>
+<span class="open" aria-disabled="true">Coming 2027<span>/render</span></span>
+</article>
+
+<div class="axis row"><b>Context</b><br><span class="ko">대지</span></div>
+<article class="tool" id="siteview">
+<div class="head"><span class="no">03</span><span class="state">Working prototype</span></div>
+<a class="media" href="../siteview/"><figure><img src="img/siteview.webp" alt="Site View: a proposed massing placed on satellite imagery of a real campus site" loading="lazy"><figcaption>Ewha campus, demo mass · imagery Esri</figcaption></figure></a>
+<h2>Site View</h2>
+<p class="one">Bring the real surroundings into the browser, place your model, and take eye-level shots with real sun.</p>
+<p class="one ko">실제 대지 주변을 불러와 내 모델을 놓고, 실제 햇빛으로 눈높이 투시를 뽑는다.</p>
+<dl>
+<dt>Why</dt><dd>Building a context model by hand takes the first week of every studio, and it is still only a guess at the street view.<span class="ko">주변 모델링은 매 스튜디오 첫 주를 잡아먹고, 그래도 실제 거리 시점은 추측일 뿐이다.</span></dd>
+<dt>How</dt><dd>Map data (OpenStreetMap, satellite, terrain) on a 3D globe. Upload .glb, clear the plot, set date and time, level the camera, export.<span class="ko">지도 데이터(OSM·위성·지형) 위에 .glb를 놓고, 대지를 비우고, 날짜·시각을 맞추고, 수직 보정 후 저장.</span></dd>
+</dl>
+<a class="open" href="../siteview/">Open tool ↗<span>/siteview</span></a>
+</article>
+<article class="tool" id="match">
+<div class="head"><span class="no">04</span><span class="state">Working prototype</span></div>
+<a class="media" href="../match/"><figure><img src="img/match.webp" alt="Site photo with vanishing-point lines drawn along the paving, used to rebuild the camera" loading="lazy"><figcaption>Camera calibration from two vanishing points</figcaption></figure></a>
+<h2>Site Match <span class="ko" style="font-size:.5em;letter-spacing:0;font-weight:400">+ Place</span></h2>
+<p class="one">Take one photo on site. Rebuild the camera from its perspective lines and stand the proposal in the photo.</p>
+<p class="one ko">현장 사진 한 장의 투시선으로 카메라를 되찾고, 그 자리에 계획안을 세운다.</p>
+<dl>
+<dt>Why</dt><dd>Photomontage by eye drifts: the horizon, the scale and the shadows stop agreeing, and the jury notices.<span class="ko">눈대중 합성은 수평선·스케일·그림자가 어긋나고, 그건 바로 보인다.</span></dd>
+<dt>How</dt><dd>Two vanishing points → focal length and camera height. Masses, models or hand sketches go in; a mask brush puts trees and people back in front. <a href="../place/" style="border-bottom:1px solid">Place</a> does the same inside a phone scan of the site.<span class="ko">소실점 두 개 → 초점거리·카메라 높이. 매스·모델·손스케치를 넣고, 마스크로 나무·사람을 다시 앞으로. Place는 같은 일을 현장 스캔 안에서 한다.</span></dd>
+</dl>
+<a class="open" href="../match/">Open tool ↗<span>/match</span></a>
+</article>
+</section>
+
+<section class="loop" aria-label="How the four tools connect">
+<div class="axis"><b>Loop</b></div>
+<p>Scan the model, check it on the real site, match it to a photo, and see it again as a model, without leaving the browser.<span class="ko">모형을 스캔하고, 실제 대지에 놓아 보고, 현장 사진에 맞추고, 다시 모형처럼 본다. 브라우저 하나 안에서.</span></p>
+</section>
+</main>
+
+<footer><span>heesoo · Lab</span><span>All tools run in the browser. No install, no upload.</span><a href="../">← Selected Works</a></footer>
+</body>
+</html>
