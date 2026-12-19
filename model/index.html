@@ -47,7 +47,7 @@ input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:50%;bac
 #bar span{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
 #hint{position:fixed;left:50%;top:18px;transform:translateX(-50%);padding:8px 13px;font-size:12px;color:var(--muted);pointer-events:none;transition:opacity .6s}
 #drop{position:fixed;inset:0;display:none;place-items:center;background:rgba(239,236,229,.75);font-size:18px;font-weight:600;z-index:9}
-body.clean .card{display:none}
+body.clean .card{display:none!important}
 #focusdot{position:fixed;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.3);pointer-events:none;opacity:0;transition:opacity .5s}
 @media (max-width:720px){
   #title{right:16px;max-width:none;padding:10px 14px}
@@ -105,7 +105,8 @@ body.clean .card{display:none}
 import * as THREE from 'three';
 import { OrbitControls } from './lib/addons/controls/OrbitControls.js';
 import { GLTFLoader } from './lib/addons/loaders/GLTFLoader.js';
-import { WebGLPathTracer, PhysicalCamera, GradientEquirectTexture } from './lib/three-gpu-pathtracer.js';
+import { WebGLPathTracer, PhysicalCamera, GradientEquirectTexture, DenoiseMaterial } from './lib/three-gpu-pathtracer.js';
+import { FullScreenQuad } from './lib/addons/postprocessing/Pass.js';
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -117,7 +118,7 @@ const SCALE = 1 / 200;                    // 1:200 model, so the camera's optics
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: TEST });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.VSMShadowMap;
@@ -125,9 +126,9 @@ $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const sky = new GradientEquirectTexture(512);
-sky.topColor.set(0xffffff); sky.bottomColor.set(0x8c8a86); sky.exponent = 1.6; sky.update();
+sky.topColor.set(0xf4f2ee); sky.bottomColor.set(0x6f6c67); sky.exponent = 1.2; sky.update();
 scene.background = sky; scene.environment = sky;
-scene.environmentIntensity = 0.55; scene.backgroundIntensity = 0.9;
+scene.environmentIntensity = 0.32; scene.backgroundIntensity = 0.75;
 
 const camera = new PhysicalCamera(32, 1, 0.005, 50);
 camera.apertureBlades = 6;
@@ -140,16 +141,16 @@ controls.maxPolarAngle = Math.PI * 0.495;
 const studio = new THREE.Group(); scene.add(studio);
 {
   const g = new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2);
-  const m = new THREE.MeshStandardMaterial({ color: 0xdcd9d3, roughness: 0.95 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xc9c5bd, roughness: 0.95 });
   const floor = new THREE.Mesh(g, m); floor.position.y = -0.02; floor.receiveShadow = true; studio.add(floor);
 }
 
 // key light = a big softbox. The path tracer uses the area light, the raster preview a soft-shadowed sun in the same spot
-const soft = new THREE.RectAreaLight(0xfff6ea, 14, 0.9, 0.9);
+const soft = new THREE.RectAreaLight(0xfff3e4, 42, 0.4, 0.4);
 const sun = new THREE.DirectionalLight(0xfff6ea, 2.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 9; sun.shadow.blurSamples = 16; sun.shadow.bias = -0.0004;
 sun.visible = false;
-const fill = new THREE.RectAreaLight(0xeef2ff, 2.5, 1.4, 1.0);
+const fill = new THREE.RectAreaLight(0xeef2ff, 1.2, 1.4, 1.0);
 scene.add(soft, sun, sun.target, fill);
 function placeLights() {
   const az = THREE.MathUtils.degToRad(+$('lightdir').value), el = THREE.MathUtils.degToRad(+$('lighth').value);
@@ -364,6 +365,17 @@ pathTracer.rasterizeSceneCallback = (s, c) => {
   renderer.render(s, c);
   soft.visible = fill.visible = true; sun.visible = false;
 };
+// light edge-aware denoise over the accumulated image, fading out as samples pile up
+const denoise = new DenoiseMaterial({ map: null, transparent: false, premultipliedAlpha: renderer.getContextAttributes().premultipliedAlpha });
+const denoiseQuad = new FullScreenQuad(denoise);
+pathTracer.renderToCanvasCallback = (target, r, quad) => {
+  const s = pathTracer.samples;
+  denoise.map = target.texture; denoise.opacity = quad.material.opacity; denoise.blending = quad.material.blending;
+  denoise.sigma = Math.max(0.6, 4.5 * (1 - s / 250)); denoise.threshold = 0.035; denoise.kSigma = 1;
+  const ac = r.autoClear; r.autoClear = false;
+  (s < 400 ? denoiseQuad : quad).render(r);
+  r.autoClear = ac;
+};
 let ptReady = false;
 async function rebuildPT() {
   ptReady = false; setStatus('패스트레이서 준비 중…');
@@ -469,11 +481,11 @@ function frame() {
   controls.update();
   if (ptReady) {
     if (pathTracer.samples < MAXS || !$('pt').checked) pathTracer.renderSample();
-    const s = Math.floor(pathTracer.samples);
+    const s = pathTracer.isCompiling ? -2 : Math.floor(pathTracer.samples);
     if (s !== lastSamples) {
       lastSamples = s;
       const live = $('pt').checked;
-      setStatus(!live ? '미리보기' : s < 1 ? '움직이는 중' : s >= MAXS ? `<b>완성</b> · ${s} 샘플` : `사진 다듬는 중 <b>${s}</b>`);
+      setStatus(!live ? '미리보기' : s === -2 ? '패스트레이서 셰이더 준비 중 (처음 한 번, 수십 초)' : s < 1 ? '움직이는 중' : s >= MAXS ? `<b>완성</b> · ${s} 샘플` : `사진 다듬는 중 <b>${s}</b>`);
       $('bar').firstChild.style.width = live ? Math.min(100, s / MAXS * 100) + '%' : 0;
     }
   } else renderer.render(scene, camera);
@@ -490,8 +502,9 @@ function frame() {
   if (Q.has('f')) { $('fstop').value = Q.get('f'); updateFocus(); }
   $('expov').value = '0.0';
   await rebuildPT();
+  window.PT = pathTracer; window.S = { scene, camera, soft, fill, sun, sky, renderer, controls, M: () => M, applyPreset, setView, kick };   // console tinkering
   if (TEST) {
-    pathTracer.renderDelay = 0; pathTracer.fadeDuration = 0;
+    pathTracer.renderDelay = 0; pathTracer.fadeDuration = 0; pathTracer.tiles.set(1, 1);
     // let a harness step samples deterministically: window.step(n) renders n samples
     window.step = n => { for (let i = 0; i < n; i++) { controls.update(); pathTracer.renderSample(); } return pathTracer.samples; };
     window.raster = () => { pathTracer.rasterizeSceneCallback(scene, camera); };
