@@ -589,7 +589,7 @@ const PV={
         pv.rv.setViewpoint({pan:(C.Math.toDegrees(g.startHeading)+360)%360,tilt:0,zoom:0}); });
       this.resize(); },
     resize(){ if(pv.rv) pv.rv.relayout(); },
-    where(){ const c=pv.rv&&pv.rv.getPosition(); return c&&{lat:c.getLat(),lng:c.getLng()}; },
+    where(){ const c=pv.rv&&pv.rv.getPanoId&&pv.rv.getPanoId()&&pv.rv.getPosition(); return c?{lat:c.getLat(),lng:c.getLng()}:null; },
     // Kakao gives an integer zoom (-3..3) instead of an angle; zoom 0 is taken as ~90° across, each step ×1.25 tighter
     view(){ const v=pv.rv&&pv.rv.getViewpoint(); if(!v) return null; const z=+v.zoom||0;
       return {pan:+v.pan||0,tilt:+v.tilt||0,fov:C.Math.toDegrees(2*Math.atan(Math.tan(C.Math.toRadians(45))/Math.pow(1.25,z)))}; }
@@ -598,7 +598,8 @@ const PV={
 function pvSync(){
   if(!pv.on) return;
   pv.raf=requestAnimationFrame(pvSync);
-  const A=PV[pv.src], p=A.where(), pov=A.view(); if(!p||!pov) return;
+  const A=PV[pv.src], p=A.where(), pov=A.view();
+  if(!p||!pov||![p.lat,p.lng,pov.pan,pov.tilt,pov.fov].every(Number.isFinite)) return; // street view not ready yet
   const tilt=pov.tilt*($('pvTiltInv').checked?-1:1);
   viewer.camera.setView({destination:C.Cartesian3.fromDegrees(p.lng,p.lat,site.h+ +$('camH').value),
     orientation:{heading:C.Math.toRadians(pov.pan+ +$('pvPan').value),pitch:C.Math.toRadians(tilt),roll:0}});
