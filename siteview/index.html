@@ -557,7 +557,8 @@ async function loadNaver(key){
 }
 async function loadKakao(key){
   if(window.kakao&&kakao.maps&&kakao.maps.Roadview) return;
-  await loadScript('https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(key));
+  try{ await loadScript('https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(key)); }
+  catch(e){ throw new Error('카카오가 키를 거절했어요. ① 앱의 [카카오맵 → 사용 설정]이 ON인지 ② JavaScript 키인지 ③ JavaScript SDK 도메인에 '+location.origin+' 이 있는지 확인해 주세요'); }
   if(!(window.kakao&&kakao.maps&&kakao.maps.load)) throw new Error('카카오 키 인증 실패: 앱 키가 JavaScript 키인지, 카카오맵 사용 설정이 ON인지, JavaScript SDK 도메인에 '+location.origin+' 이 있는지 확인해 주세요');
   await new Promise(r=>kakao.maps.load(r));
 }
