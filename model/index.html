@@ -113,6 +113,7 @@ import { OrbitControls } from './lib/addons/controls/OrbitControls.js';
 import { GLTFLoader } from './lib/addons/loaders/GLTFLoader.js';
 import { WebGLPathTracer, PhysicalCamera, GradientEquirectTexture, DenoiseMaterial } from './lib/three-gpu-pathtracer.js';
 import { FullScreenQuad } from './lib/addons/postprocessing/Pass.js';
+import { boardify, buildBVH, dust } from './maker.js';
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -124,7 +125,7 @@ const SCALE = 1 / 200;                    // 1:200 model, so the camera's optics
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: TEST });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 0.9;
+renderer.toneMappingExposure = 0.75;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // VSM left dark blotches on the massing
 $('app').appendChild(renderer.domElement);
@@ -151,7 +152,7 @@ const studio = new THREE.Group(); scene.add(studio);
 }
 
 // key light = a big softbox. The path tracer uses the area light, the raster preview a soft-shadowed sun in the same spot
-const soft = new THREE.RectAreaLight(0xffffff, 22, 0.8, 0.8);
+const soft = new THREE.RectAreaLight(0xffffff, 17, 0.8, 0.8);
 const sun = new THREE.DirectionalLight(0xffffff, 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.0015;
 sun.visible = false;
@@ -169,108 +170,214 @@ function placeLights() {
 }
 
 // ---------- procedural material textures ----------
-function canvasTex(size, draw, srgb = true) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  draw(c.getContext('2d'), size);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+// every surface gets colour + a matching normal map, so paper fibres, grain and foam cells catch the light
+const TS = 512;
+function canvas(draw) { const c = document.createElement('canvas'); c.width = c.height = TS; const x = c.getContext('2d'); draw(x, TS); return c; }
+function texOf(c, srgb) {
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t;
 }
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-function noise(ctx, n, amp, base, r) {
+// height canvas (grey) → tangent-space normal map
+function normalFrom(hc, strength) {
+  const n = TS, src = hc.getContext('2d').getImageData(0, 0, n, n).data, out = document.createElement('canvas');
+  out.width = out.height = n; const ctx = out.getContext('2d'), img = ctx.createImageData(n, n), d = img.data;
+  const h = (x, y) => src[(((y + n) % n) * n + ((x + n) % n)) * 4] / 255;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = (h(x + 1, y) - h(x - 1, y)) * strength, dy = (h(x, y + 1) - h(x, y - 1)) * strength;
+    const l = Math.hypot(dx, dy, 1), i = (y * n + x) * 4;
+    d[i] = (-dx / l * .5 + .5) * 255; d[i + 1] = (dy / l * .5 + .5) * 255; d[i + 2] = (1 / l * .5 + .5) * 255; d[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0); return out;
+}
+function grain(ctx, n, amp, r) {
   const img = ctx.getImageData(0, 0, n, n), d = img.data;
   for (let i = 0; i < d.length; i += 4) { const v = (r() - .5) * amp; d[i] += v; d[i + 1] += v; d[i + 2] += v; }
   ctx.putImageData(img, 0, 0);
 }
-// basswood / balsa: pale, fine straight grain. tint lets one texture serve light and dark woods
-function woodTex(c1, c2, seed) {
-  return canvasTex(512, (ctx, n) => {
-    const r = rnd(seed);
-    ctx.fillStyle = c1; ctx.fillRect(0, 0, n, n);
-    for (let i = 0; i < 260; i++) {
-      const x = r() * n, w = .4 + r() * 2.2, a = .04 + r() * .16, wob = r() * 6;
-      ctx.strokeStyle = c2; ctx.globalAlpha = a; ctx.lineWidth = w; ctx.beginPath();
-      for (let y = 0; y <= n; y += 16) ctx.lineTo(x + Math.sin(y / n * Math.PI * 2 + wob) * 2.5, y);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1; noise(ctx, n, 10, 0, r);
-  });
+// soft blotches: handling marks, uneven paper, light fading
+function blotches(ctx, n, r, col, count, alpha) {
+  for (let i = 0; i < count; i++) {
+    const x = r() * n, y = r() * n, rad = 20 + r() * 120, g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, col.replace('A', (alpha * r()).toFixed(3))); g.addColorStop(1, col.replace('A', '0'));
+    ctx.fillStyle = g;
+    for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) { ctx.save(); ctx.translate(ox, oy); ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2); ctx.restore(); }
+  }
 }
-// paper / chipboard: flecks and fibres
-function paperTex(c1, fleck, seed) {
-  return canvasTex(512, (ctx, n) => {
-    const r = rnd(seed);
-    ctx.fillStyle = c1; ctx.fillRect(0, 0, n, n);
-    for (let i = 0; i < 2200; i++) {
-      ctx.fillStyle = fleck; ctx.globalAlpha = .05 + r() * .2;
-      const x = r() * n, y = r() * n, l = 1 + r() * 5, a = r() * Math.PI;
-      ctx.fillRect(x, y, Math.cos(a) * l + .6, Math.sin(a) * l + .6);
-    }
-    ctx.globalAlpha = 1; noise(ctx, n, 14, 0, r);
-  });
+function fibresOn(ctx, n, r, col, count, len, alpha) {
+  ctx.strokeStyle = col;
+  for (let i = 0; i < count; i++) {
+    ctx.globalAlpha = alpha * (.3 + r() * .7); ctx.lineWidth = .4 + r() * 1.1;
+    let x = r() * n, y = r() * n, a = r() * 6.28; ctx.beginPath(); ctx.moveTo(x, y);
+    for (let k = 0; k < 4; k++) { a += (r() - .5) * .9; x += Math.cos(a) * len * r(); y += Math.sin(a) * len * r(); ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
-function foamTex(c1, seed) {
-  return canvasTex(256, (ctx, n) => { const r = rnd(seed); ctx.fillStyle = c1; ctx.fillRect(0, 0, n, n); noise(ctx, n, 6, 0, r); });
-}
-
-// texture repeat: 1 tile = 4 cm of model
-const TILE = 0.04;
 const T = {};
-function tex(key, make) { return T[key] || (T[key] = make()); }
+function texSet(key, make) { return T[key] || (T[key] = make()); }
+
+// foam board face: smooth coated paper, faint orange peel, handling smudges
+const foamFace = () => texSet('foamFace', () => {
+  const r = rnd(3);
+  const col = canvas((x, n) => {
+    x.fillStyle = '#f6f6f3'; x.fillRect(0, 0, n, n); blotches(x, n, r, 'rgba(150,140,120,A)', 14, .07);
+    for (let i = 0; i < 3; i++) {   // faint leftover pencil setting-out lines
+      x.strokeStyle = 'rgba(90,90,95,.16)'; x.lineWidth = .7; x.beginPath(); const y = r() * n, vert = r() < .5;
+      if (vert) { x.moveTo(y, 0); x.lineTo(y + (r() - .5) * 3, n); } else { x.moveTo(0, y); x.lineTo(n, y + (r() - .5) * 3); } x.stroke();
+    }
+    grain(x, n, 5, r);
+  });
+  const h = canvas((x, n) => { x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); grain(x, n, 40, r); x.filter = 'blur(1.2px)'; x.drawImage(x.canvas, 0, 0); });
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 1.2)) };
+});
+// foam board cut edge (u along the cut, v across the thickness): paper skins top and bottom, polystyrene cells between
+const foamEdge = (dark) => texSet('foamEdge' + (dark ? 'D' : ''), () => {
+  // v spans the board thickness (~3 mm), so polystyrene cells (~0.2 mm) are big here
+  const r = rnd(5), skin = 0.07, n = TS;
+  const cells = [];
+  for (let i = 0; i < 1400; i++) cells.push({ x: r() * n, y: skin * n + 4 + r() * (n * (1 - 2 * skin) - 8), rad: 5 + Math.pow(r(), 2) * 18 });
+  const base = dark ? '#2a2a2a' : '#f7f8f7';
+  const col = canvas((x) => {
+    x.fillStyle = base; x.fillRect(0, 0, n, n);
+    for (const c of cells) {          // bead outlines read as a faint honeycomb
+      x.strokeStyle = dark ? 'rgba(0,0,0,.5)' : 'rgba(160,170,175,.35)'; x.lineWidth = 1 + r();
+      x.beginPath(); x.arc(c.x, c.y, c.rad, 0, 6.28); x.stroke();
+      x.fillStyle = dark ? 'rgba(70,70,70,.25)' : `rgba(255,255,255,${.3 + r() * .5})`; x.beginPath(); x.arc(c.x - c.rad * .2, c.y - c.rad * .2, c.rad * .5, 0, 6.28); x.fill();
+    }
+    x.fillStyle = dark ? '#111' : '#f1efe8'; x.fillRect(0, 0, n, skin * n); x.fillRect(0, n * (1 - skin), n, skin * n);
+    x.fillStyle = dark ? 'rgba(0,0,0,.7)' : 'rgba(200,180,130,.6)'; x.fillRect(0, skin * n, n, 3); x.fillRect(0, n * (1 - skin) - 3, n, 3);   // glue line
+    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(0,0,0,${.02 + r() * .05})`; x.fillRect(r() * n, 0, 1 + r() * 4, n); }   // blade drag
+    for (let i = 0; i < 25; i++) { x.fillStyle = dark ? 'rgba(90,90,90,.5)' : 'rgba(120,120,120,.25)'; x.beginPath(); x.arc(r() * n, skin * n + r() * n * (1 - 2 * skin), 2 + r() * 8, 0, 6.28); x.fill(); }   // torn-out beads
+    grain(x, n, 8, r);
+  });
+  const h = canvas((x) => {
+    x.fillStyle = '#707070'; x.fillRect(0, 0, n, n);
+    for (const c of cells) { const g = x.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.rad); g.addColorStop(0, '#c8c8c8'); g.addColorStop(.85, '#909090'); g.addColorStop(1, '#505050'); x.fillStyle = g; x.beginPath(); x.arc(c.x, c.y, c.rad, 0, 6.28); x.fill(); }
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(0,0,0,${r() * .3})`; x.fillRect(r() * n, 0, 1 + r() * 3, n); }
+    x.fillStyle = '#b0b0b0'; x.fillRect(0, 0, n, skin * n); x.fillRect(0, n * (1 - skin), n, skin * n);
+  });
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 2.5)) };
+});
+// basswood sheet: straight grain, pores and raised fibres
+const woodFace = (c1, c2, seed) => texSet('wood' + c1, () => {
+  const r = rnd(seed);
+  const lines = [];
+  for (let i = 0; i < 300; i++) lines.push({ x: r() * TS, w: .4 + r() * 2.4, a: .05 + r() * .2, wob: r() * 6, f: 1 + r() * 2 });
+  const draw = (x, color, alphaK) => {
+    for (const L of lines) {
+      x.strokeStyle = color; x.globalAlpha = L.a * alphaK; x.lineWidth = L.w; x.beginPath();
+      for (let y = -8; y <= TS + 8; y += 8) x.lineTo(L.x + Math.sin(y / TS * Math.PI * 2 * L.f + L.wob) * 3, y);
+      x.stroke();
+      x.save(); x.translate(TS, 0); x.beginPath(); for (let y = -8; y <= TS + 8; y += 8) x.lineTo(L.x - TS + Math.sin(y / TS * Math.PI * 2 * L.f + L.wob) * 3, y); x.stroke(); x.restore();
+    }
+    x.globalAlpha = 1;
+  };
+  const col = canvas((x, n) => {
+    x.fillStyle = c1; x.fillRect(0, 0, n, n);
+    for (let i = 0; i < 6; i++) { x.fillStyle = `rgba(120,80,40,${r() * .08})`; x.fillRect(r() * n, 0, 20 + r() * 90, n); }   // tonal streaks
+    draw(x, c2, 1);
+    for (let i = 0; i < 900; i++) { x.fillStyle = 'rgba(60,35,15,.25)'; x.fillRect(r() * n, r() * n, .8, 2 + r() * 5); }   // pores
+    blotches(x, n, r, 'rgba(90,60,30,A)', 8, .07); grain(x, n, 10, r);
+  });
+  const h = canvas((x, n) => {
+    x.fillStyle = '#a0a0a0'; x.fillRect(0, 0, n, n); draw(x, '#202020', 1.6);
+    for (let i = 0; i < 1500; i++) { x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(r() * n, r() * n, .8, 2 + r() * 6); }
+    grain(x, n, 30, r);
+  });
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 2.2)) };
+});
+const woodEdge = () => texSet('woodEdge', () => {
+  const r = rnd(9);
+  const col = canvas((x, n) => {
+    x.fillStyle = '#d9bc8a'; x.fillRect(0, 0, n, n);
+    for (let i = 0; i < 500; i++) { x.fillStyle = `rgba(90,55,25,${r() * .35})`; x.fillRect(r() * n, 0, .6 + r() * 1.6, n); }   // fibres cut across
+    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(60,35,15,${r() * .15})`; x.fillRect(0, r() * n, n, 1 + r() * 3); }
+    grain(x, n, 14, r);
+  });
+  const h = canvas((x, n) => { x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(0,0,0,${r() * .5})`; x.fillRect(r() * n, 0, 1 + r() * 2, n); } grain(x, n, 50, r); });
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 3)) };
+});
+// paper / chipboard: fibres, flecks, cockling
+const paperFace = (c1, fleck, seed) => texSet('paper' + c1, () => {
+  const r = rnd(seed);
+  const col = canvas((x, n) => {
+    x.fillStyle = c1; x.fillRect(0, 0, n, n); blotches(x, n, r, 'rgba(60,40,20,A)', 16, .08);
+    fibresOn(x, n, r, fleck, 2600, 6, .35);
+    for (let i = 0; i < 900; i++) { x.fillStyle = fleck; x.globalAlpha = .2 + r() * .5; x.fillRect(r() * n, r() * n, 1 + r() * 2, 1 + r() * 2); }
+    x.globalAlpha = 1; grain(x, n, 16, r);
+  });
+  const h = canvas((x, n) => {
+    x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); blotches(x, n, r, 'rgba(255,255,255,A)', 30, .25);
+    fibresOn(x, n, r, '#ffffff', 2200, 7, .6); fibresOn(x, n, r, '#000000', 1200, 6, .5); grain(x, n, 40, r);
+  });
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 2.6)) };
+});
+// chipboard cut edge: pressed layers, fuzzy
+const paperEdge = (c1, c2) => texSet('paperEdge' + c1, () => {
+  const r = rnd(11);
+  const col = canvas((x, n) => {
+    x.fillStyle = c1; x.fillRect(0, 0, n, n);
+    for (let i = 0; i < 70; i++) { x.fillStyle = c2; x.globalAlpha = r() * .45; x.fillRect(0, r() * n, n, 1 + r() * 4); }
+    x.globalAlpha = 1; fibresOn(x, n, r, c2, 900, 5, .4); grain(x, n, 20, r);
+  });
+  const h = canvas((x, n) => { x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); for (let i = 0; i < 120; i++) { x.fillStyle = `rgba(${r() < .5 ? 0 : 255},0,0,${r() * .4})`; x.fillRect(0, r() * n, n, 1 + r() * 3); } grain(x, n, 70, r); });
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 3.2)) };
+});
+
+const TILE = 0.04;   // texture repeat on faces = 4 cm of model
 const mat = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: .9, metalness: 0 }, o));
+const tset = (s, o = {}) => Object.assign({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(.6, .6) }, o);
+const glueMat = () => mat({ color: 0xeadfb8, roughness: .18, clearcoat: 1, clearcoatRoughness: .12 });   // dried PVA: faintly yellow, shiny
+const dustMats = () => ({ dustA: mat({ color: 0xb4b0a8, roughness: 1 }), dustB: mat({ color: 0x7d7870, roughness: 1 }) });
 
 // roles: main (light walls), mid (grey), accent (brick/red), dark (black), glass, base (board), ctx (context masses)
+// each role also has '<role>E' = its cut-edge material. thick = sheet thickness in real metres (÷200 for the model)
 const PRESETS = {
-  foam: () => ({
-    main: mat({ color: 0xf8f8f7, map: tex('foam', () => foamTex('#f7f7f6', 1)), roughness: .95, sheen: .2, sheenRoughness: .9 }),
-    mid: mat({ color: 0xe9e8e4, map: T.foam, roughness: .95 }),
-    accent: mat({ color: 0xd9d6cf, map: T.foam, roughness: .95 }),
-    dark: mat({ color: 0x3a3a3a, roughness: .8 }),
-    glass: mat({ color: 0xffffff, transmission: 1, roughness: .08, thickness: .002, ior: 1.49 }),   // acrylic
-    base: mat({ color: 0xf2f1ed, map: T.foam, roughness: .95 }),
-    ctx: mat({ color: 0xe2e0da, map: T.foam, roughness: .95 }),
-  }),
-  wood: () => ({
-    main: mat({ color: 0xffffff, map: tex('bass', () => woodTex('#e9d3a8', '#b48a55', 7)), roughness: .75 }),
-    mid: mat({ color: 0xffffff, map: tex('bass2', () => woodTex('#dcc193', '#a67a45', 11)), roughness: .75 }),
-    accent: mat({ color: 0xffffff, map: tex('cherry', () => woodTex('#b9825a', '#7a4b2c', 5)), roughness: .7 }),
-    dark: mat({ color: 0xffffff, map: tex('walnut', () => woodTex('#5b4232', '#2e2019', 3)), roughness: .7 }),
-    glass: mat({ color: 0xffffff, transmission: 1, roughness: .04, thickness: .002, ior: 1.49 }),   // clear acrylic
-    base: mat({ color: 0xffffff, map: tex('mdf', () => paperTex('#a8865e', '#6d5233', 9)), roughness: .9 }),
-    ctx: mat({ color: 0xfbfaf6, map: tex('foam', () => foamTex('#f7f6f2', 1)), roughness: .95 }),
-  }),
-  paper: () => ({
-    main: mat({ color: 0xffffff, map: tex('kraft', () => paperTex('#bca07a', '#7c6446', 13)), roughness: .95, sheen: .3, sheenRoughness: .8 }),
-    mid: mat({ color: 0xffffff, map: tex('chip', () => paperTex('#9c9488', '#5f5a52', 17)), roughness: .95 }),
-    accent: mat({ color: 0xffffff, map: tex('kraft2', () => paperTex('#a3825c', '#5e4630', 19)), roughness: .95 }),
-    dark: mat({ color: 0xffffff, map: tex('black', () => paperTex('#36332f', '#1a1917', 23)), roughness: .95 }),
-    glass: mat({ color: 0xf7f4ec, transmission: .85, roughness: .6, thickness: .0005, ior: 1.3 }),     // tracing paper
-    base: mat({ color: 0xffffff, map: tex('grey', () => paperTex('#8e8a84', '#55524e', 29)), roughness: .95 }),
-    ctx: mat({ color: 0xffffff, map: tex('white', () => paperTex('#f1eee6', '#b9b2a3', 31)), roughness: .95 }),
-  }),
+  foam: () => {
+    const f = foamFace(), e = foamEdge(), ed = foamEdge(true);
+    return {
+      thick: 0.6, jitter: 0.0035, shift: 0.025, lift: 0.04,
+      main: mat(tset(f, { color: 0xffffff, roughness: .9, sheen: .25, sheenRoughness: .9 })),
+      mid: mat(tset(f, { color: 0xe6e6e3 })), accent: mat(tset(f, { color: 0xd8d5cf })),
+      dark: mat(tset(f, { color: 0x2e2e2e, roughness: .8 })),
+      glass: mat({ color: 0xffffff, transmission: 1, roughness: .08, thickness: .002, ior: 1.49 }),
+      base: mat(tset(f, { color: 0xf3f3f0 })), ctx: mat(tset(f, { color: 0xeeeeeb })),
+      mainE: mat(tset(e, { roughness: .95 })), midE: mat(tset(e, { color: 0xeeeeee })), accentE: mat(tset(e, { color: 0xe6e3dd })),
+      darkE: mat(tset(ed)), baseE: mat(tset(e)), ctxE: mat(tset(e)),
+      glue: glueMat(), ...dustMats(),
+    };
+  },
+  wood: () => {
+    const b1 = woodFace('#ead5ab', '#b38955', 7), b2 = woodFace('#dcc196', '#a67a45', 11), ch = woodFace('#b98560', '#7a4b2c', 5), wn = woodFace('#5d4434', '#2a1d16', 3);
+    const we = woodEdge(), mdf = paperFace('#a98a63', '#6d5233', 9), mdfE = paperEdge('#9a7b55', '#5d4529');
+    return {
+      thick: 0.3, jitter: 0.003, shift: 0.02, lift: 0.04,
+      main: mat(tset(b1, { roughness: .72 })), mid: mat(tset(b2, { roughness: .72 })), accent: mat(tset(ch, { roughness: .7 })), dark: mat(tset(wn, { roughness: .7 })),
+      glass: mat({ color: 0xffffff, transmission: 1, roughness: .04, thickness: .002, ior: 1.49 }),
+      base: mat(tset(mdf)), ctx: mat(tset(foamFace(), { color: 0xfbfaf6 })),
+      mainE: mat(tset(we)), midE: mat(tset(we, { color: 0xeadfcc })), accentE: mat(tset(we, { color: 0xb88a6a })), darkE: mat(tset(we, { color: 0x5a463a })),
+      baseE: mat(tset(mdfE)), ctxE: mat(tset(foamEdge())),
+      glue: glueMat(), ...dustMats(),
+    };
+  },
+  paper: () => {
+    const kr = paperFace('#bca07a', '#7c6446', 13), ch = paperFace('#9c9488', '#5f5a52', 17), k2 = paperFace('#a3825c', '#5e4630', 19), bl = paperFace('#36332f', '#1a1917', 23);
+    const gr = paperFace('#8e8a84', '#55524e', 29), wh = paperFace('#f1eee6', '#b9b2a3', 31);
+    return {
+      thick: 0.25, jitter: 0.005, shift: 0.025, lift: 0.07,
+      main: mat(tset(kr, { roughness: .95, sheen: .3, sheenRoughness: .8 })), mid: mat(tset(ch, { roughness: .95 })), accent: mat(tset(k2, { roughness: .95 })), dark: mat(tset(bl, { roughness: .95 })),
+      glass: mat({ color: 0xf7f4ec, transmission: .85, roughness: .6, thickness: .0005, ior: 1.3 }),
+      base: mat(tset(gr, { roughness: .95 })), ctx: mat(tset(wh, { roughness: .95 })),
+      mainE: mat(tset(paperEdge('#a88c66', '#5e4a33'))), midE: mat(tset(paperEdge('#8c857a', '#4d4943'))), accentE: mat(tset(paperEdge('#937352', '#4e3a27'))),
+      darkE: mat(tset(paperEdge('#2c2a27', '#121110'))), baseE: mat(tset(paperEdge('#7f7b75', '#46433f'))), ctxE: mat(tset(paperEdge('#e2ddd2', '#a59e90'))),
+      glue: glueMat(), ...dustMats(),
+    };
+  },
 };
 let presetName = Q.get('m') in PRESETS ? Q.get('m') : 'foam';
 let M = PRESETS[presetName]();
 
-// ---------- geometry helpers ----------
-// flat-shaded, with box-projected UVs in model metres so wood grain and paper fibres keep a real size
-function prep(geo) {
-  const g = geo.index ? geo.toNonIndexed() : geo.clone();
-  g.computeVertexNormals();
-  const p = g.attributes.position, nrm = g.attributes.normal, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i += 3) {
-    const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), nz = Math.abs(nrm.getZ(i));
-    for (let k = i; k < i + 3; k++) {
-      const x = p.getX(k) * SCALE / TILE, y = p.getY(k) * SCALE / TILE, z = p.getZ(k) * SCALE / TILE;
-      // grain runs vertically on walls, along X on roofs
-      let u, v; if (ny >= nx && ny >= nz) { u = z; v = x; } else if (nx >= nz) { u = z; v = y; } else { u = x; v = y; }
-      uv[k * 2] = u; uv[k * 2 + 1] = v;
-    }
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  return g;
-}
 function roleOf(m) {
   const name = (m.name || ''), c = m.color || new THREE.Color(1, 1, 1);
   if (/유리|glass/i.test(name) || (m.transparent && m.opacity < .6) || m.transmission > .5) return 'glass';
@@ -282,59 +389,108 @@ function roleOf(m) {
 }
 
 // ---------- model ----------
+// The source surfaces are kept (src); build() turns them into sheets for the current preset.
 const world = new THREE.Group(); world.scale.setScalar(SCALE); scene.add(world);
-const parts = [];           // {mesh, role}
-let boardSize = .3, focusPoint = new THREE.Vector3(), modelBox = new THREE.Box3();
+const ctxGroup = new THREE.Group();
+const parts = [];           // meshes, for raycasting
+let src = [];               // {geo, role, ctx}
+let boardSize = .3, focusPoint = new THREE.Vector3(), modelBox = new THREE.Box3(), rawSize = new THREE.Vector3(), board = { w: 80, d: 60 };
+let bvh = null;
 const loader = new GLTFLoader();
 
-function clearWorld() { world.clear(); parts.length = 0; }
-function addPart(geo, role, parent = world) {
-  const mesh = new THREE.Mesh(geo, M[role]);
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.userData.role = role; parent.add(mesh); parts.push(mesh); return mesh;
+function addMesh(geo, mat, parent, role) {
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = mesh.receiveShadow = true; mesh.userData.role = role;
+  parent.add(mesh); parts.push(mesh); return mesh;
+}
+function merge(list) {
+  list = list.filter(Boolean); if (!list.length) return null;
+  if (list.length === 1) return list[0];
+  const g = new THREE.BufferGeometry();
+  for (const a of ['position', 'normal', 'uv']) {
+    let n = 0; for (const l of list) n += l.attributes[a].array.length;
+    const arr = new Float32Array(n); let o = 0;
+    for (const l of list) { arr.set(l.attributes[a].array, o); o += l.attributes[a].array.length; }
+    g.setAttribute(a, new THREE.BufferAttribute(arr, a === 'uv' ? 2 : 3));
+  }
+  return g;
+}
+
+function build() {
+  for (const m of parts) m.geometry.dispose();
+  world.clear(); ctxGroup.clear(); parts.length = 0;
+  world.add(ctxGroup); ctxGroup.visible = $('ctx').checked;
+  const P = M, craft = !Q.has('plain');
+  const buckets = {}, up = { main: [], ctx: [] };
+  let seed = 1;
+  for (const s of src) {
+    const isGlass = s.role === 'glass', isBase = s.role === 'base';
+    const r = boardify(s.geo, {
+      thick: isGlass ? 0 : P.thick, fixedThick: isBase ? 2.4 : 0,
+      jitter: craft && !isGlass && !isBase ? P.jitter : 0, shift: P.shift, lift: P.lift,
+      glue: craft && !isGlass && !isBase && s.role !== 'dark' ? 0.07 : 0,
+      tile: TILE / SCALE, edgeTile: isBase ? 2.4 : P.thick * 1.5, seed: seed++ * 97, bvh: isBase ? null : bvh,
+    });
+    const k = (s.ctx ? 'c:' : 'm:') + s.role, b = buckets[k] || (buckets[k] = { role: s.role, ctx: s.ctx, face: [], edge: [], glue: [] });
+    b.face.push(r.face); b.edge.push(r.edge); b.glue.push(r.glue);
+    (s.ctx ? up.ctx : up.main).push(...r.up);
+  }
+  for (const b of Object.values(buckets)) {
+    const parent = b.ctx ? ctxGroup : world;
+    const f = merge(b.face), e = merge(b.edge), g = merge(b.glue);
+    if (f) addMesh(f, P[b.role], parent, b.role);
+    if (e) addMesh(e, P[b.role + 'E'] || P[b.role], parent, b.role + 'E');
+    if (g) addMesh(g, P.glue, parent, 'glue');
+  }
+  if (craft) for (const [k, list] of Object.entries(up)) {
+    const area = list.reduce((s, t) => s + t.area, 0);
+    const d = dust(list, Math.round(area * 1.6), k === 'ctx' ? 5 : 3);
+    const parent = k === 'ctx' ? ctxGroup : world;
+    if (d.specks) addMesh(d.specks, P.dustA, parent, 'dustA');
+    if (d.fibres) addMesh(d.fibres, P.dustB, parent, 'dustB');
+  }
+  modelBox.set(new THREE.Vector3(-rawSize.x / 2, 0, -rawSize.z / 2).multiplyScalar(SCALE), new THREE.Vector3(rawSize.x / 2, rawSize.y, rawSize.z / 2).multiplyScalar(SCALE));
 }
 
 async function loadModel(url, opts = {}) {
   setStatus('모델 불러오는 중…');
   const gltf = await loader.loadAsync(url);
-  clearWorld();
   const root = gltf.scene; root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   // put the footprint centre at the origin, ground at y=0
   const c = box.getCenter(new THREE.Vector3()), off = new THREE.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z);
   let fit = 1;
   if (opts.fit) { const s = box.getSize(new THREE.Vector3()); fit = 42 / Math.max(s.x, s.z); off.premultiply(new THREE.Matrix4().makeScale(fit, fit, fit)); }
+  src = [];
   root.traverse(o => {
     if (!o.isMesh) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(off, o.matrixWorld));
-    if (mats.length === 1 || !g.groups.length) { addPart(prep(g), roleOf(mats[0])); return; }
-    for (const gr of g.groups) {         // split multi-material meshes
-      const sub = new THREE.BufferGeometry(); const src = g.index ? g.toNonIndexed() : g;
-      const pos = src.attributes.position.array.slice(gr.start * 3, (gr.start + gr.count) * 3);
-      sub.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      addPart(prep(sub), roleOf(mats[gr.materialIndex] || mats[0]));
-    }
+    let g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(off, o.matrixWorld));
+    g = g.index ? g.toNonIndexed() : g;
+    if (mats.length === 1 || !g.groups.length) { src.push({ geo: posOnly(g.attributes.position.array), role: roleOf(mats[0]) }); return; }
+    for (const gr of g.groups)          // split multi-material meshes
+      src.push({ geo: posOnly(g.attributes.position.array.slice(gr.start * 3, (gr.start + gr.count) * 3)), role: roleOf(mats[gr.materialIndex] || mats[0]) });
   });
-  modelBox.setFromObject(world); // scaled
-  const raw = box.getSize(new THREE.Vector3()).multiplyScalar(fit);
-  const bw = raw.x + 36, bd = raw.z + 36;   // board with ~18 m margin around the building
-  boardSize = Math.max(bw, bd) * SCALE;
+  rawSize.copy(box.getSize(new THREE.Vector3()).multiplyScalar(fit));
+  board = { w: rawSize.x + 36, d: rawSize.z + 36 };   // ~18 m margin around the building
+  boardSize = Math.max(board.w, board.d) * SCALE;
   // base board: 2.4 m real = 12 mm thick at 1:200
-  const board = new THREE.BoxGeometry(bw, 2.4, bd).translate(0, -1.2, 0);
-  addPart(prep(board), 'base');
-  if (opts.ctx) await loadContext(opts.ctx, bw, bd, raw);
-  focusPoint.set(0, raw.y * .35 * SCALE, 0);
-  return raw;
+  const bg = new THREE.PlaneGeometry(board.w, board.d).rotateX(-Math.PI / 2).toNonIndexed();   // top only: boardify gives it 12 mm of edge
+  src.push({ geo: posOnly(bg.attributes.position.array), role: 'base' });
+  if (opts.ctx) await loadContext(opts.ctx);
+  setStatus('모형 만드는 중…'); await new Promise(r => setTimeout(r, 30));
+  bvh = buildBVH(src.filter(s => s.role !== 'glass').map(s => s.geo));
+  build();
+  focusPoint.set(0, rawSize.y * .35 * SCALE, 0);
 }
+function posOnly(arr) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); return g; }
 
 // context massing from the studio city model, cut to the board and flattened onto it
-const ctxGroup = new THREE.Group();
-async function loadContext(url, bw, bd, raw) {
+async function loadContext(url) {
   const g = await loader.loadAsync(url);
   let geo = null; g.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry.clone().applyMatrix4(o.matrixWorld); });
-  const src = geo.index ? geo.toNonIndexed() : geo, p = src.attributes.position;
-  const out = [], hx = bw / 2 - 1, hz = bd / 2 - 1, fx = raw.x / 2 + .5, fz = raw.z / 2 + .5;
+  const s = geo.index ? geo.toNonIndexed() : geo, p = s.attributes.position;
+  const out = [], hx = board.w / 2 - 1, hz = board.d / 2 - 1, fx = rawSize.x / 2 + .5, fz = rawSize.z / 2 + .5;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i += 3) {
     let inside = true, inFoot = true;
@@ -349,16 +505,14 @@ async function loadContext(url, bw, bd, raw) {
     if (flat) continue;                            // ground/terrain triangles: the board is the ground
     for (let k = i; k < i + 3; k++) { v.fromBufferAttribute(p, k); out.push(v.x, Math.max(0, v.y - .355), v.z); }
   }
-  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-  ctxGroup.clear(); world.add(ctxGroup);
-  addPart(prep(cg), 'ctx', ctxGroup);
-  ctxGroup.visible = $('ctx').checked;
+  src.push({ geo: posOnly(new Float32Array(out)), role: 'ctx', ctx: true });
 }
 
 // ---------- path tracer ----------
 const pathTracer = new WebGLPathTracer(renderer);
-pathTracer.bounces = 4;
-pathTracer.transmissiveBounces = 12;   // thin double-sided panes: too few and glass turns to black specks
+pathTracer.bounces = 3;
+pathTracer.transmissiveBounces = 5;   // glass-heavy views get very slow above this on weak GPUs
+pathTracer.textureSize.set(512, 512);   // all procedural maps are 512²
 pathTracer.filterGlossyFactor = .5;
 pathTracer.minSamples = 32;          // keep the clean preview until the path-traced image is past its grainy start
 pathTracer.renderDelay = 250;
@@ -401,6 +555,7 @@ const VIEWS = {
   bird: { az: 215, el: 32, dist: 2.1 },
   low: { az: 200, el: 6, dist: 1.25, ty: .25 },
   top: { az: 180, el: 78, dist: 2.2 },
+  close: { az: 228, el: 22, dist: 0.62, ty: .35 },
 };
 function setView(k) {
   const v = VIEWS[k], r = boardSize * v.dist;
@@ -438,7 +593,7 @@ controls.addEventListener('start', () => { $('hint').style.opacity = 0; });
 
 function applyPreset(name) {
   presetName = name; M = PRESETS[name]();
-  for (const p of parts) p.material = M[p.userData.role];
+  if (src.length) build();     // sheet thickness and edges depend on the material
   document.querySelectorAll('#mats button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
   if (ptReady) rebuildPT();   // new material objects: updateMaterials() keeps the old mesh→material table, so rebuild
 }
@@ -447,7 +602,7 @@ document.querySelectorAll('#views button').forEach(b => b.onclick = () => setVie
 $('fstop').oninput = updateFocus;
 const relight = () => { placeLights(); if (ptReady) { pathTracer.updateLights(); kick(); } };
 $('lightdir').oninput = relight; $('lighth').oninput = relight;
-$('expo').oninput = () => { renderer.toneMappingExposure = 0.9 * Math.pow(2, +$('expo').value / 100 * 1.5); $('expov').value = (+$('expo').value / 100 * 1.5).toFixed(1); if (ptReady) pathTracer.reset(); };
+$('expo').oninput = () => { renderer.toneMappingExposure = 0.75 * Math.pow(2, +$('expo').value / 100 * 1.5); $('expov').value = (+$('expo').value / 100 * 1.5).toFixed(1); if (ptReady) pathTracer.reset(); };
 $('ctx').onchange = async () => { ctxGroup.visible = $('ctx').checked; if (ptReady) await rebuildPT(); };
 document.querySelectorAll('#qual button').forEach(b => b.onclick = () => { quality = +b.dataset.q; applyQuality(); pathTracer.reset(); });
 $('pt').onchange = () => { pathTracer.enablePathTracing = $('pt').checked; kick(); };
@@ -482,7 +637,7 @@ addEventListener('drop', async e => {
   const f = [...e.dataTransfer.files].find(f => /\.(glb|gltf)$/i.test(f.name)); if (!f) return;
   const url = URL.createObjectURL(f);
   try {
-    await loadModel(url, { fit: true }); ctxGroup.clear();
+    await loadModel(url, { fit: true });
     $('pname').textContent = f.name.replace(/\.(glb|gltf)$/i, '') + ' · 모형';
     placeLights(); setView('bird'); await rebuildPT();
   } catch (err) { setStatus('불러오기 실패: ' + err.message); }
@@ -516,16 +671,20 @@ function frame(t) {
 // ---------- boot ----------
 (async () => {
   resize(); applyQuality();
-  applyPreset(presetName);
+  document.querySelectorAll('#mats button').forEach(b => b.classList.toggle('on', b.dataset.m === presetName));
   await loadModel('../assets/models/mokpo-archive.glb', { ctx: '../assets/models/mokpo-context.glb' });
   placeLights();
   setView(VIEWS[Q.get('v')] ? Q.get('v') : 'bird');
+  if (Q.has('cam')) {   // ?cam=x,y,z,tx,ty,tz in real metres, for repeatable shots
+    const c = Q.get('cam').split(',').map(Number).map(v => v * SCALE);
+    camera.position.set(c[0], c[1], c[2]); controls.target.set(c[3], c[4], c[5]); focusPoint.set(c[3], c[4], c[5]); controls.update(); updateFocus();
+  }
   if (Q.has('f')) { $('fstop').value = Q.get('f'); updateFocus(); }
   $('expov').value = '0.0';
   await rebuildPT();
   window.PT = pathTracer; window.S = { scene, camera, soft, fill, sun, sky, renderer, controls, M: () => M, applyPreset, setView, kick };   // console tinkering
   if (TEST) {
-    pathTracer.renderDelay = 0; pathTracer.fadeDuration = 0; pathTracer.tiles.set(1, 1);
+    pathTracer.renderDelay = 0; pathTracer.fadeDuration = 0; pathTracer.minSamples = 0; pathTracer.tiles.set(1, 1);
     // let a harness step samples deterministically: window.step(n) renders n samples
     window.step = n => { for (let i = 0; i < n; i++) { controls.update(); pathTracer.renderSample(); } return pathTracer.samples; };
     window.raster = () => { pathTracer.rasterizeSceneCallback(scene, camera); };
