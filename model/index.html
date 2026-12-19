@@ -152,7 +152,7 @@ const studio = new THREE.Group(); scene.add(studio);
 
 // key light = a big softbox. The path tracer uses the area light, the raster preview a soft-shadowed sun in the same spot
 const soft = new THREE.RectAreaLight(0xffffff, 22, 0.8, 0.8);
-const sun = new THREE.DirectionalLight(0xfff6ea, 2.2);
+const sun = new THREE.DirectionalLight(0xffffff, 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 9; sun.shadow.blurSamples = 16; sun.shadow.bias = -0.0004;
 sun.visible = false;
 const fill = new THREE.RectAreaLight(0xeef2ff, 1.2, 1.4, 1.0);
@@ -369,9 +369,11 @@ let quality = +(Q.get('q') || 0.75);
 // lower quality = smaller canvas, stretched by CSS (the path tracer's own renderScale < 1 leaves a maze-like noise pattern)
 function applyQuality() { renderer.setPixelRatio(quality * Math.min(devicePixelRatio, 2)); resize(); document.querySelectorAll('#qual button').forEach(b => b.classList.toggle('on', +b.dataset.q === quality)); }
 pathTracer.rasterizeSceneCallback = (s, c) => {
-  soft.visible = fill.visible = false; sun.visible = true;
+  // no area lights in the rasterizer: a soft sun + stronger ambient roughly matches the path-traced exposure
+  const ei = s.environmentIntensity;
+  soft.visible = fill.visible = false; sun.visible = true; s.environmentIntensity = ei * 3.2;
   renderer.render(s, c);
-  soft.visible = fill.visible = true; sun.visible = false;
+  soft.visible = fill.visible = true; sun.visible = false; s.environmentIntensity = ei;
 };
 // light edge-aware denoise over the accumulated image, fading out as samples pile up
 const denoise = new DenoiseMaterial({ map: null, transparent: false, premultipliedAlpha: renderer.getContextAttributes().premultipliedAlpha });
@@ -436,7 +438,7 @@ function applyPreset(name) {
   presetName = name; M = PRESETS[name]();
   for (const p of parts) p.material = M[p.userData.role];
   document.querySelectorAll('#mats button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
-  if (ptReady) { pathTracer.updateMaterials(); kick(); }
+  if (ptReady) rebuildPT();   // new material objects: updateMaterials() keeps the old mesh→material table, so rebuild
 }
 document.querySelectorAll('#mats button').forEach(b => b.onclick = () => applyPreset(b.dataset.m));
 document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
