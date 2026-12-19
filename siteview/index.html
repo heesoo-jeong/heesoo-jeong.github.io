@@ -89,8 +89,7 @@ async function load(){
   status('모델 불러오는 중…',0);
   model=scene.primitives.add(await C.Model.fromGltfAsync({url:pr.model,modelMatrix:frame,upAxis:C.Axis.Y,forwardAxis:C.Axis.X,shadows:C.ShadowMode.ENABLED}));
   if(pr.ctx){
-    ctxModel=scene.primitives.add(await C.Model.fromGltfAsync({url:pr.ctx,modelMatrix:frame,upAxis:C.Axis.Y,forwardAxis:C.Axis.X,shadows:C.ShadowMode.CAST_ONLY,
-      color:C.Color.fromCssColorString('#ecebe6'),colorBlendMode:C.ColorBlendMode.MIX,colorBlendAmount:0.85}));
+    ctxModel=scene.primitives.add(await C.Model.fromGltfAsync({url:pr.ctx,modelMatrix:frame,upAxis:C.Axis.Y,forwardAxis:C.Axis.X,shadows:C.ShadowMode.ENABLED}));
     // keep the context triangles too: in street view they become an invisible depth mask,
     // so real buildings in front of the model hide it
     try{
