@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>모형 사진처럼 보기 — Heesoo Jeong</title>
+<meta name="description" content="3D 모델을 폼보드·목재·종이로 만든 건축 모형을 스튜디오에서 찍은 사진처럼 브라우저에서 렌더링한다">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23efece5'/%3E%3Crect x='7' y='17' width='18' height='6' fill='%23c9a978'/%3E%3Crect x='10' y='9' width='8' height='8' fill='%23fff' stroke='%231d1d1b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
+<style>
+:root{--paper:#efece5;--ink:#1d1d1b;--muted:#77746d;--line:#d6d1c6;--panel:rgba(250,248,243,.9);--chip:#e6e1d6;--accent:#c9a978;--shadow:0 10px 30px rgba(40,35,25,.14),0 0 0 1px rgba(40,35,25,.07)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#d9d6d0;color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+canvas{display:block;touch-action:none;width:100%;height:100%}
+#app{position:fixed;inset:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.card{background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:14px;box-shadow:var(--shadow)}
+#title{position:fixed;left:16px;top:16px;padding:12px 16px;max-width:300px}
+#title a{color:var(--muted);text-decoration:none;font-size:12px}
+#title h1{margin:4px 0 2px;font-size:19px;letter-spacing:-.03em}
+#title p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
+#side{position:fixed;right:16px;top:16px;width:264px;max-height:calc(100% - 32px);overflow:auto;padding:4px 14px 14px}
+#side h2{font-size:11px;letter-spacing:.08em;color:var(--muted);margin:14px 0 7px;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.seg button{height:54px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0}
+.seg button i{display:block;width:26px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.seg button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.seg.txt button{height:32px}
+.range-row{display:grid;grid-template-columns:52px 1fr 44px;gap:8px;align-items:center;margin:4px 0}
+.range-row label{font-size:12px;color:var(--muted)}
+.range-row output{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.check{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:6px 0}
+.btn{height:34px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12.5px;white-space:nowrap}
+.btn:hover{border-color:#b9b2a3}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.wide{width:100%}
+.small{font-size:11.5px;color:var(--muted);line-height:1.45;margin:6px 0 0}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%;margin:0;height:20px}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--ink);margin-top:-6px;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:var(--ink);border:3px solid #fff}
+#status{position:fixed;left:16px;bottom:max(16px,env(safe-area-inset-bottom));padding:9px 13px;font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center}
+#status b{color:var(--ink);font-weight:600}
+#bar{width:90px;height:3px;background:var(--line);border-radius:3px;overflow:hidden}
+#bar span{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
+#hint{position:fixed;left:50%;top:18px;transform:translateX(-50%);padding:8px 13px;font-size:12px;color:var(--muted);pointer-events:none;transition:opacity .6s}
+#drop{position:fixed;inset:0;display:none;place-items:center;background:rgba(239,236,229,.75);font-size:18px;font-weight:600;z-index:9}
+body.clean .card{display:none!important}
+#focusdot{position:fixed;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.3);pointer-events:none;opacity:0;transition:opacity .5s}
+@media (max-width:720px){
+  #title{right:16px;max-width:none;padding:10px 14px}
+  #title p{display:none}
+  #side{top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:12px;right:12px;width:auto;max-height:42vh}
+  #status{bottom:auto;top:84px}
+  #hint{display:none}
+}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"./lib/three.module.js",
+  "three-mesh-bvh":"./lib/three-mesh-bvh.js",
+  "three/examples/jsm/postprocessing/Pass.js":"./lib/addons/postprocessing/Pass.js"
+}}
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="focusdot"></div>
+<div id="title" class="card">
+  <a href="../lab/">← Lab</a>
+  <h1>모형 사진처럼 보기</h1>
+  <p id="pname">목포 리모델링 아카이브 · 1:200</p>
+</div>
+<div id="hint" class="card">드래그로 돌리고, 멈추면 사진처럼 선명해져요 · 누르면 그 자리에 초점</div>
+<aside id="side" class="card">
+  <h2>재료</h2>
+  <div class="seg" id="mats">
+    <button data-m="foam" class="on"><i style="background:#f4f3ef"></i>폼보드</button>
+    <button data-m="wood"><i style="background:linear-gradient(90deg,#e6cc9c,#d9b884,#e8d0a3)"></i>목재</button>
+    <button data-m="paper"><i style="background:#b39a77"></i>종이</button>
+  </div>
+  <h2>카메라</h2>
+  <div class="seg txt" id="views">
+    <button data-v="bird">조감</button>
+    <button data-v="low">눈높이</button>
+    <button data-v="top">위에서</button>
+  </div>
+  <div class="range-row"><label for="fstop">흐림</label><input id="fstop" type="range" min="0" max="100" value="62"><output id="fstopv"></output></div>
+  <h2>조명</h2>
+  <div class="range-row"><label for="lightdir">방향</label><input id="lightdir" type="range" min="0" max="360" value="300"><output id="lightdirv"></output></div>
+  <div class="range-row"><label for="lighth">높이</label><input id="lighth" type="range" min="10" max="80" value="42"><output id="lighthv"></output></div>
+  <div class="range-row"><label for="expo">밝기</label><input id="expo" type="range" min="-100" max="100" value="0"><output id="expov"></output></div>
+  <h2>보기</h2>
+  <label class="check"><input type="checkbox" id="ctx" checked> 주변 건물 매스</label>
+  <label class="check"><input type="checkbox" id="pt" checked> 멈추면 패스트레이싱</label>
+  <div class="seg txt" id="qual">
+    <button data-q="0.5">빠르게</button>
+    <button data-q="0.75" class="on">보통</button>
+    <button data-q="1">선명하게</button>
+  </div>
+  <p class="small">노트북 내장 그래픽이면 '빠르게'가 편해요.</p>
+  <button class="btn dark wide" id="shot" style="margin-top:8px">사진 저장 (PNG)</button>
+  <p class="small">glb 파일을 끌어다 놓으면 내 모델로 바꿔요 (단위 m).</p>
+</aside>
+<div id="status" class="card"><span id="stxt">불러오는 중…</span><div id="bar"><span></span></div></div>
+<div id="drop">glb 놓기</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './lib/addons/controls/OrbitControls.js';
+import { GLTFLoader } from './lib/addons/loaders/GLTFLoader.js';
+import { WebGLPathTracer, PhysicalCamera, GradientEquirectTexture, DenoiseMaterial } from './lib/three-gpu-pathtracer.js';
+import { FullScreenQuad } from './lib/addons/postprocessing/Pass.js';
+
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const TEST = Q.has('test');
+if (Q.has('clean')) document.body.classList.add('clean');   // no UI, for portfolio shots               // screenshot hook: no loop, render on demand
+const SCALE = 1 / 200;                    // 1:200 model, so the camera's optics behave like a real macro shot
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: TEST });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 0.9;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.VSMShadowMap;
+$('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const sky = new GradientEquirectTexture(512);
+sky.topColor.set(0xf3f3f1); sky.bottomColor.set(0x6d6d6b); sky.exponent = 1.2; sky.update();
+scene.background = sky; scene.environment = sky;
+scene.environmentIntensity = 0.22; scene.backgroundIntensity = 0.7;
+
+const camera = new PhysicalCamera(32, 1, 0.005, 50);
+camera.apertureBlades = 6;
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.12;
+controls.minDistance = 0.08; controls.maxDistance = 3;
+controls.maxPolarAngle = Math.PI * 0.495;
+
+// studio: a seamless paper sweep the model board sits on
+const studio = new THREE.Group(); scene.add(studio);
+{
+  const g = new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2);
+  const m = new THREE.MeshStandardMaterial({ color: 0xc4c3c0, roughness: 0.95 });
+  const floor = new THREE.Mesh(g, m); floor.position.y = -0.02; floor.receiveShadow = true; studio.add(floor);
+}
+
+// key light = a big softbox. The path tracer uses the area light, the raster preview a soft-shadowed sun in the same spot
+const soft = new THREE.RectAreaLight(0xffffff, 22, 0.8, 0.8);
+const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 9; sun.shadow.blurSamples = 16; sun.shadow.bias = -0.0004;
+sun.visible = false;
+const fill = new THREE.RectAreaLight(0xeef2ff, 1.2, 1.4, 1.0);
+scene.add(soft, sun, sun.target, fill);
+function placeLights() {
+  const az = THREE.MathUtils.degToRad(+$('lightdir').value), el = THREE.MathUtils.degToRad(+$('lighth').value);
+  const r = 1.3, d = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+  soft.position.copy(d).multiplyScalar(r); soft.lookAt(0, 0, 0);
+  sun.position.copy(d).multiplyScalar(r); sun.target.position.set(0, 0, 0);
+  const s = boardSize * 0.75 + 0.05; Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 0.1, far: 3 });
+  sun.shadow.camera.updateProjectionMatrix();
+  fill.position.set(-d.x * 1.4, 0.6, -d.z * 1.4); fill.lookAt(0, 0.05, 0);
+  $('lightdirv').value = $('lightdir').value + '°'; $('lighthv').value = $('lighth').value + '°';
+}
+
+// ---------- procedural material textures ----------
+function canvasTex(size, draw, srgb = true) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function noise(ctx, n, amp, base, r) {
+  const img = ctx.getImageData(0, 0, n, n), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const v = (r() - .5) * amp; d[i] += v; d[i + 1] += v; d[i + 2] += v; }
+  ctx.putImageData(img, 0, 0);
+}
+// basswood / balsa: pale, fine straight grain. tint lets one texture serve light and dark woods
+function woodTex(c1, c2, seed) {
+  return canvasTex(512, (ctx, n) => {
+    const r = rnd(seed);
+    ctx.fillStyle = c1; ctx.fillRect(0, 0, n, n);
+    for (let i = 0; i < 260; i++) {
+      const x = r() * n, w = .4 + r() * 2.2, a = .04 + r() * .16, wob = r() * 6;
+      ctx.strokeStyle = c2; ctx.globalAlpha = a; ctx.lineWidth = w; ctx.beginPath();
+      for (let y = 0; y <= n; y += 16) ctx.lineTo(x + Math.sin(y / n * Math.PI * 2 + wob) * 2.5, y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1; noise(ctx, n, 10, 0, r);
+  });
+}
+// paper / chipboard: flecks and fibres
+function paperTex(c1, fleck, seed) {
+  return canvasTex(512, (ctx, n) => {
+    const r = rnd(seed);
+    ctx.fillStyle = c1; ctx.fillRect(0, 0, n, n);
+    for (let i = 0; i < 2200; i++) {
+      ctx.fillStyle = fleck; ctx.globalAlpha = .05 + r() * .2;
+      const x = r() * n, y = r() * n, l = 1 + r() * 5, a = r() * Math.PI;
+      ctx.fillRect(x, y, Math.cos(a) * l + .6, Math.sin(a) * l + .6);
+    }
+    ctx.globalAlpha = 1; noise(ctx, n, 14, 0, r);
+  });
+}
+function foamTex(c1, seed) {
+  return canvasTex(256, (ctx, n) => { const r = rnd(seed); ctx.fillStyle = c1; ctx.fillRect(0, 0, n, n); noise(ctx, n, 6, 0, r); });
+}
+
+// texture repeat: 1 tile = 4 cm of model
+const TILE = 0.04;
+const T = {};
+function tex(key, make) { return T[key] || (T[key] = make()); }
+const mat = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: .9, metalness: 0 }, o));
+
+// roles: main (light walls), mid (grey), accent (brick/red), dark (black), glass, base (board), ctx (context masses)
+const PRESETS = {
+  foam: () => ({
+    main: mat({ color: 0xf8f8f7, map: tex('foam', () => foamTex('#f7f7f6', 1)), roughness: .95, sheen: .2, sheenRoughness: .9 }),
+    mid: mat({ color: 0xe9e8e4, map: T.foam, roughness: .95 }),
+    accent: mat({ color: 0xd9d6cf, map: T.foam, roughness: .95 }),
+    dark: mat({ color: 0x3a3a3a, roughness: .8 }),
+    glass: mat({ color: 0xffffff, transmission: 1, roughness: .08, thickness: .002, ior: 1.49 }),   // acrylic
+    base: mat({ color: 0xf2f1ed, map: T.foam, roughness: .95 }),
+    ctx: mat({ color: 0xe2e0da, map: T.foam, roughness: .95 }),
+  }),
+  wood: () => ({
+    main: mat({ color: 0xffffff, map: tex('bass', () => woodTex('#e9d3a8', '#b48a55', 7)), roughness: .75 }),
+    mid: mat({ color: 0xffffff, map: tex('bass2', () => woodTex('#dcc193', '#a67a45', 11)), roughness: .75 }),
+    accent: mat({ color: 0xffffff, map: tex('cherry', () => woodTex('#b9825a', '#7a4b2c', 5)), roughness: .7 }),
+    dark: mat({ color: 0xffffff, map: tex('walnut', () => woodTex('#5b4232', '#2e2019', 3)), roughness: .7 }),
+    glass: mat({ color: 0xffffff, transmission: 1, roughness: .04, thickness: .002, ior: 1.49 }),   // clear acrylic
+    base: mat({ color: 0xffffff, map: tex('mdf', () => paperTex('#a8865e', '#6d5233', 9)), roughness: .9 }),
+    ctx: mat({ color: 0xfbfaf6, map: tex('foam', () => foamTex('#f7f6f2', 1)), roughness: .95 }),
+  }),
+  paper: () => ({
+    main: mat({ color: 0xffffff, map: tex('kraft', () => paperTex('#bca07a', '#7c6446', 13)), roughness: .95, sheen: .3, sheenRoughness: .8 }),
+    mid: mat({ color: 0xffffff, map: tex('chip', () => paperTex('#9c9488', '#5f5a52', 17)), roughness: .95 }),
+    accent: mat({ color: 0xffffff, map: tex('kraft2', () => paperTex('#a3825c', '#5e4630', 19)), roughness: .95 }),
+    dark: mat({ color: 0xffffff, map: tex('black', () => paperTex('#36332f', '#1a1917', 23)), roughness: .95 }),
+    glass: mat({ color: 0xf7f4ec, transmission: .85, roughness: .6, thickness: .0005, ior: 1.3 }),     // tracing paper
+    base: mat({ color: 0xffffff, map: tex('grey', () => paperTex('#8e8a84', '#55524e', 29)), roughness: .95 }),
+    ctx: mat({ color: 0xffffff, map: tex('white', () => paperTex('#f1eee6', '#b9b2a3', 31)), roughness: .95 }),
+  }),
+};
+let presetName = Q.get('m') in PRESETS ? Q.get('m') : 'foam';
+let M = PRESETS[presetName]();
+
+// ---------- geometry helpers ----------
+// flat-shaded, with box-projected UVs in model metres so wood grain and paper fibres keep a real size
+function prep(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  g.computeVertexNormals();
+  const p = g.attributes.position, nrm = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i += 3) {
+    const nx = Math.abs(nrm.getX(i)), ny = Math.abs(nrm.getY(i)), nz = Math.abs(nrm.getZ(i));
+    for (let k = i; k < i + 3; k++) {
+      const x = p.getX(k) * SCALE / TILE, y = p.getY(k) * SCALE / TILE, z = p.getZ(k) * SCALE / TILE;
+      // grain runs vertically on walls, along X on roofs
+      let u, v; if (ny >= nx && ny >= nz) { u = z; v = x; } else if (nx >= nz) { u = z; v = y; } else { u = x; v = y; }
+      uv[k * 2] = u; uv[k * 2 + 1] = v;
+    }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+function roleOf(m) {
+  const name = (m.name || ''), c = m.color || new THREE.Color(1, 1, 1);
+  if (/유리|glass/i.test(name) || (m.transparent && m.opacity < .6) || m.transmission > .5) return 'glass';
+  const L = .2126 * c.r + .7152 * c.g + .0722 * c.b;
+  if (c.r - c.b > .15) return 'accent';
+  if (L < .2) return 'dark';
+  if (L < .65) return 'mid';
+  return 'main';
+}
+
+// ---------- model ----------
+const world = new THREE.Group(); world.scale.setScalar(SCALE); scene.add(world);
+const parts = [];           // {mesh, role}
+let boardSize = .3, focusPoint = new THREE.Vector3(), modelBox = new THREE.Box3();
+const loader = new GLTFLoader();
+
+function clearWorld() { world.clear(); parts.length = 0; }
+function addPart(geo, role, parent = world) {
+  const mesh = new THREE.Mesh(geo, M[role]);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.userData.role = role; parent.add(mesh); parts.push(mesh); return mesh;
+}
+
+async function loadModel(url, opts = {}) {
+  setStatus('모델 불러오는 중…');
+  const gltf = await loader.loadAsync(url);
+  clearWorld();
+  const root = gltf.scene; root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  // put the footprint centre at the origin, ground at y=0
+  const c = box.getCenter(new THREE.Vector3()), off = new THREE.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z);
+  let fit = 1;
+  if (opts.fit) { const s = box.getSize(new THREE.Vector3()); fit = 42 / Math.max(s.x, s.z); off.premultiply(new THREE.Matrix4().makeScale(fit, fit, fit)); }
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    const g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(off, o.matrixWorld));
+    if (mats.length === 1 || !g.groups.length) { addPart(prep(g), roleOf(mats[0])); return; }
+    for (const gr of g.groups) {         // split multi-material meshes
+      const sub = new THREE.BufferGeometry(); const src = g.index ? g.toNonIndexed() : g;
+      const pos = src.attributes.position.array.slice(gr.start * 3, (gr.start + gr.count) * 3);
+      sub.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      addPart(prep(sub), roleOf(mats[gr.materialIndex] || mats[0]));
+    }
+  });
+  modelBox.setFromObject(world); // scaled
+  const raw = box.getSize(new THREE.Vector3()).multiplyScalar(fit);
+  const bw = raw.x + 36, bd = raw.z + 36;   // board with ~18 m margin around the building
+  boardSize = Math.max(bw, bd) * SCALE;
+  // base board: 2.4 m real = 12 mm thick at 1:200
+  const board = new THREE.BoxGeometry(bw, 2.4, bd).translate(0, -1.2, 0);
+  addPart(prep(board), 'base');
+  if (opts.ctx) await loadContext(opts.ctx, bw, bd, raw);
+  focusPoint.set(0, raw.y * .35 * SCALE, 0);
+  return raw;
+}
+
+// context massing from the studio city model, cut to the board and flattened onto it
+const ctxGroup = new THREE.Group();
+async function loadContext(url, bw, bd, raw) {
+  const g = await loader.loadAsync(url);
+  let geo = null; g.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry.clone().applyMatrix4(o.matrixWorld); });
+  const src = geo.index ? geo.toNonIndexed() : geo, p = src.attributes.position;
+  const out = [], hx = bw / 2 - 1, hz = bd / 2 - 1, fx = raw.x / 2 + .5, fz = raw.z / 2 + .5;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    let inside = true, inFoot = true;
+    for (let k = i; k < i + 3; k++) {
+      v.fromBufferAttribute(p, k);
+      if (Math.abs(v.x) > hx || Math.abs(v.z) > hz) inside = false;
+      if (Math.abs(v.x) > fx || Math.abs(v.z) > fz) inFoot = false;
+    }
+    if (!inside || inFoot) continue;
+    let flat = true;
+    for (let k = i; k < i + 3; k++) { v.fromBufferAttribute(p, k); if (v.y > .9) flat = false; }
+    if (flat) continue;                            // ground/terrain triangles: the board is the ground
+    for (let k = i; k < i + 3; k++) { v.fromBufferAttribute(p, k); out.push(v.x, Math.max(0, v.y - .355), v.z); }
+  }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  ctxGroup.clear(); world.add(ctxGroup);
+  addPart(prep(cg), 'ctx', ctxGroup);
+  ctxGroup.visible = $('ctx').checked;
+}
+
+// ---------- path tracer ----------
+const pathTracer = new WebGLPathTracer(renderer);
+pathTracer.bounces = 4;
+pathTracer.transmissiveBounces = 12;   // thin double-sided panes: too few and glass turns to black specks
+pathTracer.filterGlossyFactor = .5;
+pathTracer.minSamples = 3;
+pathTracer.renderDelay = 250;
+pathTracer.fadeDuration = 600;
+pathTracer.dynamicLowRes = false;   // raster preview (with soft shadows) while the camera moves
+pathTracer.tiles.set(2, 2);
+let quality = +(Q.get('q') || 0.75);
+// lower quality = smaller canvas, stretched by CSS (the path tracer's own renderScale < 1 leaves a maze-like noise pattern)
+function applyQuality() { renderer.setPixelRatio(quality * Math.min(devicePixelRatio, 2)); resize(); document.querySelectorAll('#qual button').forEach(b => b.classList.toggle('on', +b.dataset.q === quality)); }
+pathTracer.rasterizeSceneCallback = (s, c) => {
+  // no area lights in the rasterizer: a soft sun + stronger ambient roughly matches the path-traced exposure
+  const ei = s.environmentIntensity;
+  soft.visible = fill.visible = false; sun.visible = true; s.environmentIntensity = ei * 3.2;
+  renderer.render(s, c);
+  soft.visible = fill.visible = true; sun.visible = false; s.environmentIntensity = ei;
+};
+// light edge-aware denoise over the accumulated image, fading out as samples pile up
+const denoise = new DenoiseMaterial({ map: null, transparent: false, premultipliedAlpha: renderer.getContextAttributes().premultipliedAlpha });
+const denoiseQuad = new FullScreenQuad(denoise);
+pathTracer.renderToCanvasCallback = (target, r, quad) => {
+  const s = pathTracer.samples;
+  denoise.map = target.texture; denoise.opacity = quad.material.opacity; denoise.blending = quad.material.blending;
+  denoise.sigma = Math.max(0.6, 4.5 * (1 - s / 250)); denoise.threshold = 0.06; denoise.kSigma = 1;
+  const ac = r.autoClear; r.autoClear = false;
+  (s < 400 && !Q.has('nodn') ? denoiseQuad : quad).render(r);
+  r.autoClear = ac;
+};
+let ptReady = false;
+async function rebuildPT() {
+  ptReady = false; setStatus('패스트레이서 준비 중…');
+  await new Promise(r => setTimeout(r, 30));   // let the status paint before the (blocking) BVH build
+  pathTracer.setScene(scene, camera);
+  ptReady = true; kick();
+}
+
+// ---------- camera ----------
+const VIEWS = {
+  bird: { az: 215, el: 32, dist: 2.1 },
+  low: { az: 200, el: 6, dist: 1.25, ty: .25 },
+  top: { az: 180, el: 78, dist: 2.2 },
+};
+function setView(k) {
+  const v = VIEWS[k], r = boardSize * v.dist;
+  const az = THREE.MathUtils.degToRad(v.az), el = THREE.MathUtils.degToRad(v.el);
+  const t = new THREE.Vector3(0, (modelBox.max.y - modelBox.min.y) * (v.ty ?? .3), 0);
+  controls.target.copy(t);
+  camera.position.set(t.x + r * Math.cos(el) * Math.sin(az), t.y + r * Math.sin(el), t.z + r * Math.cos(el) * Math.cos(az));
+  focusPoint.copy(t);
+  controls.update(); updateFocus();
+  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === k));
+}
+// "흐림" slider → f-stop, log scale f/22 … f/1.4
+function fstop() { const t = +$('fstop').value / 100; return 22 * Math.pow(1.4 / 22, t); }
+function updateFocus() {
+  const fs = fstop();
+  camera.fStop = fs; camera.focusDistance = camera.position.distanceTo(focusPoint);
+  $('fstopv').value = 'f/' + (fs < 10 ? fs.toFixed(1) : Math.round(fs));
+  if (ptReady) { pathTracer.updateCamera(); }
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 48 : 32; camera.updateProjectionMatrix();
+  if (ptReady) pathTracer.updateCamera();
+}
+addEventListener('resize', () => { resize(); kick(); });
+
+// ---------- UI ----------
+let lastSamples = 0;
+function setStatus(t) { $('stxt').innerHTML = t; }
+function kick() { lastSamples = -1; }
+controls.addEventListener('change', () => { updateFocus(); });
+controls.addEventListener('start', () => { $('hint').style.opacity = 0; });
+
+function applyPreset(name) {
+  presetName = name; M = PRESETS[name]();
+  for (const p of parts) p.material = M[p.userData.role];
+  document.querySelectorAll('#mats button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
+  if (ptReady) rebuildPT();   // new material objects: updateMaterials() keeps the old mesh→material table, so rebuild
+}
+document.querySelectorAll('#mats button').forEach(b => b.onclick = () => applyPreset(b.dataset.m));
+document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
+$('fstop').oninput = updateFocus;
+const relight = () => { placeLights(); if (ptReady) { pathTracer.updateLights(); kick(); } };
+$('lightdir').oninput = relight; $('lighth').oninput = relight;
+$('expo').oninput = () => { renderer.toneMappingExposure = 0.9 * Math.pow(2, +$('expo').value / 100 * 1.5); $('expov').value = (+$('expo').value / 100 * 1.5).toFixed(1); if (ptReady) pathTracer.reset(); };
+$('ctx').onchange = async () => { ctxGroup.visible = $('ctx').checked; if (ptReady) await rebuildPT(); };
+document.querySelectorAll('#qual button').forEach(b => b.onclick = () => { quality = +b.dataset.q; applyQuality(); pathTracer.reset(); });
+$('pt').onchange = () => { pathTracer.enablePathTracing = $('pt').checked; kick(); };
+
+// tap (not drag) = focus there
+const ray = new THREE.Raycaster(); let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1), camera);
+  const hit = ray.intersectObjects(parts.filter(p => p.visible && p.parent.visible), false)[0];
+  if (!hit) return;
+  focusPoint.copy(hit.point); updateFocus();
+  const d = $('focusdot'); d.style.left = e.clientX + 'px'; d.style.top = e.clientY + 'px'; d.style.opacity = 1;
+  setTimeout(() => d.style.opacity = 0, 900);
+});
+
+$('shot').onclick = () => { wantShot = true; };
+let wantShot = false;
+function saveShot() {
+  renderer.domElement.toBlob(b => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+    a.download = `model-${presetName}-${Date.now()}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+}
+
+// drag & drop your own glb
+addEventListener('dragover', e => { e.preventDefault(); $('drop').style.display = 'grid'; });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').style.display = 'none'; });
+addEventListener('drop', async e => {
+  e.preventDefault(); $('drop').style.display = 'none';
+  const f = [...e.dataTransfer.files].find(f => /\.(glb|gltf)$/i.test(f.name)); if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    await loadModel(url, { fit: true }); ctxGroup.clear();
+    $('pname').textContent = f.name.replace(/\.(glb|gltf)$/i, '') + ' · 모형';
+    placeLights(); setView('bird'); await rebuildPT();
+  } catch (err) { setStatus('불러오기 실패: ' + err.message); }
+});
+
+// ---------- loop ----------
+const MAXS = 600;
+let lastT = 0, slow = 0, fast = 0;
+function frame(t) {
+  const dt = t - lastT; lastT = t;
+  if (ptReady && pathTracer.samples > 1 && !pathTracer.pausePathTracing) {   // split each sample into more tiles if frames crawl
+    if (dt > 90) slow++; else if (dt < 25) fast++;
+    const n = pathTracer.tiles.x;
+    if (slow > 8 && n < 4) { pathTracer.tiles.set(n + 1, n + 1); slow = fast = 0; }
+    if (fast > 60 && n > 1) { pathTracer.tiles.set(n - 1, n - 1); slow = fast = 0; }
+  }
+  controls.update();
+  if (ptReady) {
+    if (pathTracer.samples < MAXS || !$('pt').checked) pathTracer.renderSample();
+    const s = pathTracer.isCompiling ? -2 : Math.floor(pathTracer.samples);
+    if (s !== lastSamples) {
+      lastSamples = s;
+      const live = $('pt').checked;
+      setStatus(!live ? '미리보기' : s === -2 ? '패스트레이서 셰이더 준비 중 (처음 한 번, 수십 초)' : s < 1 ? '움직이는 중' : s >= MAXS ? `<b>완성</b> · ${s} 샘플` : `사진 다듬는 중 <b>${s}</b>`);
+      $('bar').firstChild.style.width = live ? Math.min(100, s / MAXS * 100) + '%' : 0;
+    }
+  } else renderer.render(scene, camera);
+  if (wantShot) { wantShot = false; saveShot(); }
+}
+
+// ---------- boot ----------
+(async () => {
+  resize(); applyQuality();
+  applyPreset(presetName);
+  await loadModel('../assets/models/mokpo-archive.glb', { ctx: '../assets/models/mokpo-context.glb' });
+  placeLights();
+  setView(VIEWS[Q.get('v')] ? Q.get('v') : 'bird');
+  if (Q.has('f')) { $('fstop').value = Q.get('f'); updateFocus(); }
+  $('expov').value = '0.0';
+  await rebuildPT();
+  window.PT = pathTracer; window.S = { scene, camera, soft, fill, sun, sky, renderer, controls, M: () => M, applyPreset, setView, kick };   // console tinkering
+  if (TEST) {
+    pathTracer.renderDelay = 0; pathTracer.fadeDuration = 0; pathTracer.tiles.set(1, 1);
+    // let a harness step samples deterministically: window.step(n) renders n samples
+    window.step = n => { for (let i = 0; i < n; i++) { controls.update(); pathTracer.renderSample(); } return pathTracer.samples; };
+    window.raster = () => { pathTracer.rasterizeSceneCallback(scene, camera); };
+    window.ready = true;
+    return;
+  }
+  renderer.setAnimationLoop(frame);
+})();
+</script>
+</body>
+</html>
