@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Site View — 목포 리모델링 아카이브</title>
+<title>실제 대지에서 보기 · 목포 리모델링 아카이브</title>
 <meta name="description" content="목포 리모델링 아카이브를 실제 대지 위에서 조감과 거리뷰로 보고, 날짜와 시각별 햇빛을 바꿔 보는 뷰어.">
 <script>/* GoatCounter: count only top-level visits, not pages shown inside the portfolio's iframes */if(window.top===window){var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://heesoojeong.goatcounter.com/count";document.head.appendChild(g)}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.147.0/Build/Cesium/Widgets/widgets.css">
@@ -20,7 +20,9 @@ body.pv #view{pointer-events:none}
 #pano [id^="_ar_"],#pano [id^="_at_"]{display:none!important} /* Kakao's move arrows */
 .cesium-viewer-bottom{left:auto;right:8px}
 #panel{position:absolute;top:12px;left:12px;width:248px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;backdrop-filter:blur(6px)}
-h1{font-size:15px;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+h1{font-size:15px;margin:0 0 10px;}
+.kick{margin:0 0 2px;color:var(--mut);font-size:12px}
+h1{font-weight:700;letter-spacing:-.01em}
 .seg{display:flex;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px}
 .seg button{flex:1;background:none;border:0;border-radius:6px;padding:7px 0;color:var(--mut);font:inherit;font-weight:600;cursor:pointer;min-height:36px}
 .seg button.on{background:var(--acc);color:#fff}
@@ -39,6 +41,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <div id="pano" aria-label="카카오 로드뷰"></div>
 <div id="view"></div>
 <aside id="panel" aria-label="보기 설정">
+  <p class="kick">실제 대지에서 보기</p>
   <h1 id="pname">목포 리모델링 아카이브</h1>
   <div class="seg" role="group" aria-label="보기"><button id="mBird" class="on" aria-pressed="true">조감</button><button id="mStreet" aria-pressed="false">거리뷰</button></div>
   <label for="date">날짜</label>
@@ -65,7 +68,7 @@ const PROJECTS={
     street:{lat:34.784283,lon:126.382198}} // default roadview spot: the 만호로 corner, ~40 m south-west, sees the whole front
 };
 const pr=PROJECTS[new URLSearchParams(location.search).get('p')]||PROJECTS.mokpo;
-$('pname').textContent=pr.name;
+$('pname').textContent=pr.name; document.title='실제 대지에서 보기 · '+pr.name;
 
 const viewer=new C.Viewer('view',{
   baseLayer:false, baseLayerPicker:false, geocoder:false, homeButton:false, sceneModePicker:false,
