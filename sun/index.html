@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>빛 시뮬레이터 — Heesoo Jeong</title>
+<meta name="description" content="모델을 올리고 실제 위치, 날짜, 시간을 고르면 그 자리의 해와 그림자를 보여 주는 3D 일조 시뮬레이터">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23efece5'/%3E%3Ccircle cx='20' cy='11' r='5' fill='%23e3a63b'/%3E%3Cpath d='M6 25h20M10 25v-8h7v8' fill='none' stroke='%23222' stroke-width='1.8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
+<style>
+:root{--paper:#efece5;--ink:#1d1d1b;--muted:#77746d;--line:#d6d1c6;--panel:rgba(250,248,243,.9);--chip:#e6e1d6;--sun:#e3a63b;--shadow:0 10px 30px rgba(40,35,25,.14),0 0 0 1px rgba(40,35,25,.07)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-font-smoothing:antialiased}
+canvas{display:block;touch-action:none}
+#app{position:fixed;inset:0}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.card{background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:14px;box-shadow:var(--shadow)}
+#title{position:fixed;left:16px;top:16px;padding:12px 16px;max-width:300px}
+#title a{color:var(--muted);text-decoration:none;font-size:12px}
+#title h1{margin:4px 0 2px;font-size:19px;letter-spacing:-.03em}
+#title p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
+#side{position:fixed;right:16px;top:16px;width:272px;max-height:calc(100% - 190px);overflow:auto;padding:6px 14px 14px}
+#side h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px;font-weight:600}
+.row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.row label{font-size:12px;color:var(--muted);min-width:44px}
+.row input[type=number],.row select{flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px;font-size:13px}
+.btn{height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12.5px;white-space:nowrap}
+.btn:hover{border-color:#b9b2a3}
+.btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.wide{width:100%}
+.small{font-size:11.5px;color:var(--muted);line-height:1.45;margin:4px 0 0}
+#drop{border:1.5px dashed #c3bcad;border-radius:10px;padding:12px;text-align:center;font-size:12.5px;color:var(--muted);cursor:pointer}
+#drop b{color:var(--ink)}
+#drop:focus-visible,.btn:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.range-row{display:flex;align-items:center;gap:8px}
+.range-row input[type=range]{flex:1}
+#bottom{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(980px,calc(100% - 28px));padding:12px 16px}
+#readout{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin-bottom:6px}
+#when{font-size:20px;font-weight:700;letter-spacing:-.03em}
+.stat{font-size:12.5px;color:var(--muted)}
+.stat b{color:var(--ink);font-weight:600}
+.slider{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;margin-top:4px}
+.slider>span{font-size:12px;color:var(--muted)}
+.track{position:relative;height:30px}
+.ticks{position:absolute;left:8px;right:8px;top:0;display:flex;justify-content:space-between;font-size:10px;color:#9b968b;pointer-events:none}
+.ticks span{width:0;display:flex;justify-content:center;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%;margin:0;height:20px}
+.track input{position:absolute;left:0;right:0;bottom:0}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:var(--line)}
+#time::-webkit-slider-runnable-track{background:linear-gradient(90deg,#4a5068,#e7a97a 25%,#f3d36b 50%,#e7a97a 75%,#4a5068)}
+#time::-moz-range-track{background:linear-gradient(90deg,#4a5068,#e7a97a 25%,#f3d36b 50%,#e7a97a 75%,#4a5068)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ink);margin-top:-6.5px;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--ink);border:3px solid #fff}
+.quick{display:flex;gap:4px}
+.quick button{height:26px;padding:0 9px;border:0;border-radius:7px;background:var(--chip);font-size:11.5px}
+.quick button:hover{background:#dbd4c5}
+#play{width:30px;height:26px;display:grid;place-items:center}
+#legend{position:fixed;left:16px;bottom:170px;padding:10px 12px;font-size:12px;display:none;width:220px}
+#legend .bar{height:8px;border-radius:4px;margin:6px 0 3px;background:linear-gradient(90deg,#2f3c5c,#5f7fa0,#8fb3a3,#e8c35a,#f7e08a)}
+#legend .ends{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
+#probe{position:fixed;pointer-events:none;padding:5px 8px;font-size:12px;border-radius:8px;background:var(--ink);color:#fff;display:none;transform:translate(12px,-120%)}
+#night{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);color:#fff;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+#busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 14px;font-size:13px;display:none}
+#menu{display:none}
+@media (max-width:760px){
+  #title{max-width:calc(100% - 110px);padding:10px 12px}#title p{display:none}
+  #menu{display:block;position:fixed;right:16px;top:16px}
+  #side{display:none;left:12px;right:12px;width:auto;top:64px;max-height:calc(100% - 260px)}
+  body.open #side{display:block}
+  #bottom{padding:10px 12px}
+  #when{font-size:17px}
+  .slider{grid-template-columns:30px 1fr}
+  .quick{grid-column:1/-1;justify-content:flex-end}
+  #legend{bottom:auto;top:auto;bottom:236px;left:12px;width:180px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"../garden/lib/three.module.min.js"}}</script>
+<script>/* GoatCounter: count only top-level visits, not pages shown inside the portfolio's iframes */if(window.top===window){var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://heesoojeong.goatcounter.com/count";document.head.appendChild(g)}</script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="title" class="card">
+  <a href="../">← heesoo</a>
+  <h1>빛 시뮬레이터</h1>
+  <p id="caption">예시: 목포 원도심 시장 리모델링 (간략 매스). 내 모델을 올리면 그 자리의 해와 그림자를 볼 수 있어요.</p>
+</div>
+<button id="menu" class="btn card" aria-expanded="false" aria-controls="side">설정</button>
+
+<aside id="side" class="card" aria-label="설정">
+  <h2>위치</h2>
+  <div class="row"><select id="preset" aria-label="장소 고르기">
+    <option value="34.7880,126.3830,9">목포 원도심</option>
+    <option value="37.5665,126.9780,9">서울</option>
+    <option value="35.1796,129.0756,9">부산</option>
+    <option value="33.4996,126.5312,9">제주</option>
+    <option value="35.6762,139.6503,9">도쿄</option>
+    <option value="51.5072,-0.1276,0">런던</option>
+    <option value="40.7128,-74.0060,-5">뉴욕</option>
+    <option value="custom">직접 입력</option>
+  </select><button class="btn" id="geo" title="지금 내 위치 쓰기">내 위치</button></div>
+  <div class="row"><label for="lat">위도</label><input id="lat" type="number" step="0.0001" min="-89.9" max="89.9"></div>
+  <div class="row"><label for="lng">경도</label><input id="lng" type="number" step="0.0001" min="-180" max="180"></div>
+  <div class="row"><label for="tz">UTC +</label><input id="tz" type="number" step="0.5" min="-12" max="14"></div>
+  <p class="small">시간은 그 지역 표준시예요. 한국은 UTC+9.</p>
+
+  <h2>모델</h2>
+  <div id="drop" role="button" tabindex="0" aria-label="모델 파일 올리기"><b>GLB · OBJ 파일</b>을 여기로 끌어 놓거나 눌러서 고르세요</div>
+  <input id="file" type="file" accept=".glb,.gltf,.obj" hidden>
+  <div class="row" style="margin-top:8px"><label for="unit">단위</label><select id="unit">
+    <option value="auto">자동</option><option value="1">m</option><option value="0.01">cm</option><option value="0.001">mm</option>
+  </select><button class="btn" id="zup" aria-pressed="false" title="라이노처럼 Z가 위인 파일일 때">Z가 위</button></div>
+  <div class="row"><label for="north">북쪽</label><div class="range-row" style="flex:1"><input id="north" type="range" min="-180" max="180" step="1" value="0" aria-label="모델 북쪽 방향 돌리기"><span id="northv" class="stat" style="min-width:34px;text-align:right">0°</span></div></div>
+  <p class="small">모델 파일의 위쪽(−Y, 라이노는 +Y)이 북쪽이라고 보고, 다르면 돌려서 맞춰요.</p>
+  <div class="row" style="margin-top:6px"><button class="btn on" id="mat" aria-pressed="true" style="flex:1">모형 재질</button><button class="btn" id="demo" style="flex:1">예시 다시 보기</button></div>
+
+  <h2>분석</h2>
+  <div class="row"><select id="window" aria-label="일조 계산 시간대"><option value="day">해 뜰 때부터 질 때까지</option><option value="9-15">9시 – 15시</option><option value="8-16">8시 – 16시</option></select></div>
+  <button class="btn wide" id="heat" aria-pressed="false">일조 시간 지도 보기</button>
+  <p class="small">고른 날짜에 땅의 각 지점이 직사광을 몇 시간 받는지 색으로 보여 줘요. 지도 위에 마우스를 올리면 그 지점 시간이 나와요.</p>
+
+  <h2>내보내기</h2>
+  <div class="row"><button class="btn" id="png" style="flex:1">PNG 저장</button><button class="btn" id="link" style="flex:1">링크 복사</button></div>
+</aside>
+
+<div id="legend" class="card" aria-live="polite"><b>직사광 받는 시간</b><div class="bar"></div><div class="ends"><span>0시간</span><span id="lmax">–</span></div></div>
+<div id="probe"></div>
+<div id="night">해가 진 시간이에요</div>
+<div id="busy" class="card">계산 중…</div>
+
+<section id="bottom" class="card" aria-label="날짜와 시간">
+  <div id="readout" aria-live="polite">
+    <span id="when"></span>
+    <span class="stat">고도 <b id="alt"></b></span>
+    <span class="stat">방위 <b id="az"></b></span>
+    <span class="stat">일출 <b id="rise"></b> · 일몰 <b id="set"></b></span>
+  </div>
+  <div class="slider"><span>날짜</span>
+    <div class="track"><div class="ticks" id="months"></div><input id="date" type="range" min="1" max="365" step="1" aria-label="날짜"></div>
+    <div class="quick"><button data-d="80">춘분</button><button data-d="172">하지</button><button data-d="266">추분</button><button data-d="355">동지</button></div>
+  </div>
+  <div class="slider"><span>시간</span>
+    <div class="track"><div class="ticks" id="hours"></div><input id="time" type="range" min="0" max="1439" step="5" aria-label="시간"></div>
+    <div class="quick"><button id="play" aria-label="하루 재생" aria-pressed="false">▶</button><button id="now">지금</button></div>
+  </div>
+</section>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '../garden/lib/OrbitControls.js';
+import { GLTFLoader } from './lib/GLTFLoader.js';
+import { OBJLoader } from './lib/OBJLoader.js';
+
+const $ = id => document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const YEAR = new Date().getFullYear();
+
+/* ---------- Sun position (after SunCalc / NOAA low-precision formulas) ---------- */
+const RAD = Math.PI / 180, J1970 = 2440588, J2000 = 2451545, DAY = 864e5;
+function sunPosition(ms, lat, lng) {
+  const d = ms / DAY - 0.5 + J1970 - J2000;
+  const M = RAD * (357.5291 + 0.98560028 * d);
+  const C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+  const L = M + C + RAD * 102.9372 + Math.PI;
+  const e = RAD * 23.4397;
+  const dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const ra = Math.atan2(Math.sin(L) * Math.cos(e), Math.cos(L));
+  const H = RAD * (280.16 + 360.9856235 * d) + lng * RAD - ra;
+  const phi = lat * RAD;
+  const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
+  const azS = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi));
+  return { alt, az: (azS + Math.PI) % (2 * Math.PI) }; // az: clockwise from north
+}
+
+/* ---------- State ---------- */
+const S = { lat: 34.788, lng: 126.383, tz: 9, doy: 172, min: 15 * 60, north: 0 };
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const num = (k, lo, hi) => { const v = parseFloat(p.get(k)); return Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
+  const lat = num('lat', -89.9, 89.9), lng = num('lng', -180, 180), tz = num('tz', -12, 14);
+  const d = num('d', 1, 366), t = num('t', 0, 1439);
+  if (lat !== null && lng !== null) { S.lat = lat; S.lng = lng; }
+  if (tz !== null) S.tz = tz;
+  if (d !== null) S.doy = Math.round(d);
+  if (t !== null) S.min = Math.round(t);
+}
+readHash();
+const msFor = (doy, min) => Date.UTC(YEAR, 0, 1) + (doy - 1) * DAY + (min - S.tz * 60) * 6e4;
+
+/* ---------- Renderer & scene ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
+$('app').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 5000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.495;
+
+const hemi = new THREE.HemisphereLight(0xf2f0ea, 0xb8b2a4, 1.1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff3df, 3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.bias = -0.0003;
+scene.add(sun, sun.target);
+
+const world = new THREE.Group(); // everything that is rotated by "north"
+scene.add(world);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xe9e5dc, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const helpers = new THREE.Group(); scene.add(helpers);
+let modelRoot = null, R = 30, AREA = 200; // R: model radius, AREA: analysed ground square (m)
+
+const modelMat = new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.92 });
+const contextMat = new THREE.MeshStandardMaterial({ color: 0xd9d4c9, roughness: 0.95 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x3a3936, roughness: 0.8 });
+
+/* ---------- Demo: simplified massing of the Mokpo old-town market remodel ---------- */
+function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646; }
+function demoModel() {
+  const g = new THREE.Group();
+  const add = (geo, mat, x, y, z, ctx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.context = !!ctx; g.add(m); return m; };
+  // Existing hall: long walls, gable ends, pitched roof with a central opening
+  const L = 30, W = 14, H = 5, ridge = 3.2;
+  add(new THREE.BoxGeometry(0.3, H, L), modelMat, -W / 2, H / 2, 0);
+  add(new THREE.BoxGeometry(0.3, H, L), modelMat, W / 2, H / 2, 0);
+  const gable = new THREE.Shape([new THREE.Vector2(-W / 2, 0), new THREE.Vector2(W / 2, 0), new THREE.Vector2(W / 2, H), new THREE.Vector2(0, H + ridge), new THREE.Vector2(-W / 2, H)]);
+  const door = new THREE.Path([new THREE.Vector2(-2.5, 0), new THREE.Vector2(-2.5, 3.6), new THREE.Vector2(2.5, 3.6), new THREE.Vector2(2.5, 0)]);
+  gable.holes.push(door);
+  const gGeo = new THREE.ExtrudeGeometry(gable, { depth: 0.3, bevelEnabled: false });
+  add(gGeo, modelMat, 0, 0, L / 2 - 0.3);
+  add(gGeo, modelMat, 0, 0, -L / 2);
+  const slope = Math.hypot(W / 2, ridge), ang = Math.atan2(ridge, W / 2);
+  for (const [z0, len] of [[-L / 2, 11], [L / 2 - 11, 11]]) { // two roof halves leave an 8 m light opening in the middle
+    for (const s of [-1, 1]) {
+      const r = add(new THREE.BoxGeometry(slope + 0.6, 0.18, len), modelMat, s * W / 4, H + ridge / 2 + 0.1, z0 + len / 2);
+      r.rotation.z = -s * ang;
+    }
+  }
+  // Exposed trusses over the opening
+  for (let i = -1; i <= 1; i++) {
+    for (const s of [-1, 1]) { const t = add(new THREE.BoxGeometry(slope, 0.25, 0.2), modelMat, s * W / 4, H + ridge / 2, i * 2.6); t.rotation.z = -s * ang; }
+    add(new THREE.BoxGeometry(W, 0.2, 0.2), modelMat, 0, H, i * 2.6);
+  }
+  // New insertion: dark timber box running through the hall
+  add(new THREE.BoxGeometry(6, 7.2, 9), darkMat, 1.5, 3.6, -6);
+  add(new THREE.BoxGeometry(4, 3, 4), darkMat, -3.5, 1.5, 8);
+  // Context: dense low-rise old town to E/W/S, hill (Yudalsan side) to the north
+  const rnd = rng(7);
+  for (let x = -70; x <= 70; x += 12) for (let z = -40; z <= 80; z += 12) {
+    if (Math.abs(x) < 16 && Math.abs(z) < 24) continue;
+    if (Math.abs(z - 30) < 4 || Math.abs(x) < 5) continue; // streets
+    if (rnd() < 0.18) continue;
+    const w = 7 + rnd() * 3.5, d = 7 + rnd() * 3.5, h = 3 + Math.floor(rnd() * 3.2) * 3.2;
+    add(new THREE.BoxGeometry(w, h, d), contextMat, x + rnd() * 2, h / 2, z + rnd() * 2, true);
+  }
+  const hill = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2);
+  const hm = add(hill, contextMat, -10, 0, -95, true); hm.scale.set(70, 34, 40);
+  return g;
+}
+
+/* ---------- Model placement ---------- */
+let rawUp = 'y';
+function setModel(obj, { recolor = true, isDemo = false } = {}) {
+  if (modelRoot) { world.remove(modelRoot); }
+  modelRoot = new THREE.Group();
+  modelRoot.add(obj);
+  modelRoot.userData = { isDemo, original: new Map() };
+  obj.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = o.receiveShadow = true;
+      modelRoot.userData.original.set(o, o.material);
+      if (o.material && !Array.isArray(o.material)) o.material.side = THREE.DoubleSide;
+    }
+  });
+  world.add(modelRoot);
+  fitModel();
+  applyMaterial();
+}
+function fitModel() {
+  const obj = modelRoot.children[0];
+  obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); obj.scale.setScalar(1);
+  if (!modelRoot.userData.isDemo) {
+    if (rawUp === 'z') obj.rotation.x = -Math.PI / 2;
+    obj.updateMatrixWorld(true);
+    let box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    let k = $('unit').value === 'auto' ? (Math.max(size.x, size.y, size.z) > 1500 ? 0.001 : Math.max(size.x, size.y, size.z) > 400 ? 0.01 : 1) : parseFloat($('unit').value);
+    obj.scale.setScalar(k);
+    obj.updateMatrixWorld(true);
+    box = new THREE.Box3().setFromObject(obj);
+    const c = box.getCenter(new THREE.Vector3());
+    obj.position.set(-c.x, -box.min.y, -c.z);
+  }
+  obj.updateMatrixWorld(true);
+  // Radius of the main (non-context) building drives framing
+  const box = new THREE.Box3();
+  obj.traverse(o => { if (o.isMesh && !o.userData.context) box.expandByObject(o); });
+  const s = box.getSize(new THREE.Vector3());
+  R = Math.max(4, Math.hypot(s.x, s.z) / 2, s.y);
+  AREA = Math.max(60, R * 7);
+  ground.scale.set(AREA * 4, AREA * 4, 1);
+  buildHelpers();
+  frame();
+  heatDirty();
+  update();
+}
+function frame() {
+  const d = R * 4.6;
+  camera.position.set(d * 0.75, d * 0.62, d * 0.95);
+  camera.near = R / 50; camera.far = AREA * 20; camera.updateProjectionMatrix();
+  controls.target.set(0, R * 0.25, 0);
+  controls.minDistance = R * 0.6; controls.maxDistance = AREA * 3;
+  controls.update();
+}
+function applyMaterial() {
+  if (!modelRoot) return;
+  const on = $('mat').getAttribute('aria-pressed') === 'true';
+  modelRoot.traverse(o => { if (o.isMesh) o.material = (on && !modelRoot.userData.isDemo) ? modelMat : modelRoot.userData.original.get(o); });
+}
+
+/* ---------- Compass and sun path ---------- */
+function textSprite(t, size) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'); x.font = '600 80px Pretendard, sans-serif'; x.fillStyle = '#1d1d1b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 64, 70);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false }));
+  s.scale.setScalar(size); return s;
+}
+let compass, pathLine, pathFaint, sunBall;
+function buildHelpers() {
+  helpers.clear();
+  const r = R * 2.4;
+  compass = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r - R * 0.015, r + R * 0.015, 128), new THREE.MeshBasicMaterial({ color: 0x8e887c }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; compass.add(ring);
+  for (let i = 0; i < 72; i++) {
+    const a = i * 5 * RAD, long = i % 18 === 0, len = R * (long ? 0.14 : i % 2 ? 0.04 : 0.07);
+    const tick = new THREE.Mesh(new THREE.PlaneGeometry(R * 0.012 * (long ? 2 : 1), len), ring.material);
+    tick.rotation.x = -Math.PI / 2; tick.rotation.z = -a;
+    tick.position.set(Math.sin(a) * (r - len / 2), 0.02, -Math.cos(a) * (r - len / 2));
+    compass.add(tick);
+  }
+  [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([t, a]) => { const s = textSprite(t, R * 0.22); s.position.set(Math.sin(a * RAD) * r * 1.09, R * 0.08, -Math.cos(a * RAD) * r * 1.09); compass.add(s); });
+  helpers.add(compass);
+  pathFaint = new THREE.Group(); helpers.add(pathFaint);
+  pathLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xd88a1c }));
+  helpers.add(pathLine);
+  sunBall = new THREE.Mesh(new THREE.SphereGeometry(R * 0.045, 24, 12), new THREE.MeshBasicMaterial({ color: 0xf2b640 }));
+  helpers.add(sunBall);
+  buildFaintPaths();
+}
+function dirFromSun(p) { // world direction toward the sun (north = -Z)
+  return new THREE.Vector3(Math.sin(p.az) * Math.cos(p.alt), Math.sin(p.alt), -Math.cos(p.az) * Math.cos(p.alt));
+}
+function arcPoints(doy) {
+  const pts = [], r = R * 2.4;
+  for (let m = 0; m <= 1440; m += 6) { const p = sunPosition(msFor(doy, m), S.lat, S.lng); if (p.alt > -0.01) pts.push(dirFromSun(p).multiplyScalar(r)); }
+  return pts;
+}
+function buildFaintPaths() {
+  pathFaint.clear();
+  for (const d of [172, 80, 355]) {
+    const pts = arcPoints(d); if (pts.length < 2) continue;
+    pathFaint.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0xb3ab9b, dashSize: R * 0.06, gapSize: R * 0.05 })).computeLineDistances());
+  }
+}
+
+/* ---------- Update ---------- */
+const fmt = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
+const dateLabel = doy => { const d = new Date(Date.UTC(YEAR, 0, doy)); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
+const skyDay = new THREE.Color(0xe9ecec), skyDusk = new THREE.Color(0xecc9a6), skyNight = new THREE.Color(0x2b3140);
+let lastArcKey = '';
+function update() {
+  const p = sunPosition(msFor(S.doy, S.min), S.lat, S.lng);
+  const dir = dirFromSun(p);
+  const up = p.alt > 0;
+  const dist = AREA;
+  sun.position.copy(dir).multiplyScalar(dist);
+  sun.target.position.set(0, 0, 0);
+  const sc = sun.shadow.camera, h = AREA / 2;
+  sc.left = sc.bottom = -h; sc.right = sc.top = h; sc.near = 0.5; sc.far = dist * 2 + R * 4; sc.updateProjectionMatrix();
+  sun.shadow.normalBias = AREA / 4096 * 0.6;
+  const s = Math.max(0, Math.sin(p.alt));
+  sun.intensity = up ? 3.2 * Math.min(1, s * 4) : 0;
+  sun.color.setHSL(0.09, 0.9, 0.62 + 0.3 * Math.min(1, s * 2.5));
+  hemi.intensity = up ? 0.9 + 0.5 * s : 0.35;
+  const bg = up ? skyDusk.clone().lerp(skyDay, Math.min(1, s * 3)) : skyDusk.clone().lerp(skyNight, Math.min(1, -Math.sin(p.alt) * 6));
+  scene.background = bg;
+  sunBall.visible = up;
+  sunBall.position.copy(dir).multiplyScalar(R * 2.4);
+  const key = `${S.doy}|${S.lat}|${S.lng}|${S.tz}|${R}`;
+  if (key !== lastArcKey) {
+    lastArcKey = key;
+    pathLine.geometry.dispose(); pathLine.geometry = new THREE.BufferGeometry().setFromPoints(arcPoints(S.doy));
+    buildFaintPaths();
+    // sunrise / sunset
+    let rise = null, set = null, prev = sunPosition(msFor(S.doy, 0), S.lat, S.lng).alt;
+    for (let m = 1; m <= 1440; m++) { const a = sunPosition(msFor(S.doy, m), S.lat, S.lng).alt - (-0.833 * RAD); const pa = prev - (-0.833 * RAD); if (pa < 0 && a >= 0 && rise === null) rise = m; if (pa >= 0 && a < 0) set = m; prev = a + (-0.833 * RAD); }
+    $('rise').textContent = rise === null ? '–' : fmt(rise); $('set').textContent = set === null ? '–' : fmt(set);
+  }
+  $('when').textContent = `${dateLabel(S.doy)} ${fmt(S.min)}`;
+  $('alt').textContent = `${(p.alt / RAD).toFixed(1)}°`;
+  $('az').textContent = `${(p.az / RAD).toFixed(0)}° ${compassWord(p.az / RAD)}`;
+  $('night').style.opacity = up ? 0 : 1;
+  $('date').value = S.doy; $('time').value = S.min;
+  world.rotation.y = -S.north * RAD;
+  writeHash();
+}
+const compassWord = a => ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][Math.round(a / 45) % 8];
+let hashT;
+function writeHash() {
+  clearTimeout(hashT);
+  hashT = setTimeout(() => history.replaceState(null, '', `#lat=${S.lat.toFixed(4)}&lng=${S.lng.toFixed(4)}&tz=${S.tz}&d=${S.doy}&t=${S.min}`), 250);
+}
+
+/* ---------- Sunlight-hours map: accumulate shadow maps from a top-down camera ---------- */
+const accum = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: true });
+const accumMat = new THREE.ShadowMaterial({ color: 0xffffff, transparent: true, depthWrite: false,
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
+const accumPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), accumMat);
+accumPlane.rotation.x = -Math.PI / 2; accumPlane.receiveShadow = true; accumPlane.visible = false;
+scene.add(accumPlane);
+const heatMat = new THREE.ShaderMaterial({
+  uniforms: { map: { value: accum.texture }, opacity: { value: 0.88 } },
+  transparent: true, depthWrite: false,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `uniform sampler2D map; uniform float opacity; varying vec2 vUv;
+    vec3 ramp(float t){ vec3 a=vec3(.184,.235,.361), b=vec3(.373,.498,.627), c=vec3(.561,.702,.639), d=vec3(.91,.765,.353), e=vec3(.969,.878,.541);
+      return t<.25?mix(a,b,t*4.):t<.5?mix(b,c,(t-.25)*4.):t<.75?mix(c,d,(t-.5)*4.):mix(d,e,(t-.75)*4.); }
+    void main(){ float lit=clamp(1.-texture2D(map,vUv).r,0.,1.); vec2 q=abs(vUv-.5)*2.; float edge=1.-smoothstep(.9,1.,max(q.x,q.y));
+      gl_FragColor=vec4(ramp(lit),opacity*edge); }`
+});
+const heatPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), heatMat);
+heatPlane.rotation.x = -Math.PI / 2; heatPlane.position.y = 0.03; heatPlane.visible = false; heatPlane.renderOrder = 1;
+scene.add(heatPlane);
+const topCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10000);
+topCam.up.set(0, 0, -1);
+let heatOn = false, heatHours = 0, heatTimer;
+function heatDirty() { if (heatOn) { clearTimeout(heatTimer); heatTimer = setTimeout(computeHeat, 120); } }
+function heatWindow() {
+  const v = $('window').value;
+  if (v === 'day') return [0, 1440];
+  const [a, b] = v.split('-').map(Number); return [a * 60, b * 60];
+}
+function computeHeat() {
+  const [t0, t1] = heatWindow(), step = 10;
+  const samples = [];
+  for (let m = t0 + step / 2; m < t1; m += step) { const p = sunPosition(msFor(S.doy, m), S.lat, S.lng); if (p.alt > 2 * RAD) samples.push(p); }
+  heatHours = samples.length * step / 60;
+  const A = AREA;
+  for (const pl of [accumPlane, heatPlane]) pl.scale.set(A, A, 1);
+  topCam.left = topCam.bottom = -A / 2; topCam.right = topCam.top = A / 2;
+  topCam.position.set(0, A * 3, 0); topCam.lookAt(0, 0, 0); topCam.updateProjectionMatrix();
+  // Hide everything but the accumulation plane in colour; models still cast into the shadow map
+  const restore = [];
+  scene.traverse(o => {
+    if (o === accumPlane || o === scene) return;
+    if (o.isMesh && modelRoot && isInModel(o)) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => { restore.push([m, m.colorWrite, m.depthWrite]); m.colorWrite = false; m.depthWrite = false; }); }
+    else if (o.isMesh || o.isLine || o.isSprite) { if (o.visible) { restore.push([o]); o.visible = false; } }
+  });
+  const bg = scene.background; scene.background = null;
+  accumPlane.visible = true;
+  const sunWas = { pos: sun.position.clone(), i: sun.intensity };
+  renderer.setRenderTarget(accum);
+  renderer.setClearColor(0x000000, 0); renderer.clear();
+  renderer.autoClear = false;
+  sun.intensity = 1;
+  accumMat.opacity = samples.length ? 1 / samples.length : 0;
+  for (const p of samples) {
+    sun.position.copy(dirFromSun(p)).multiplyScalar(AREA);
+    sun.updateMatrixWorld();
+    renderer.render(scene, topCam);
+  }
+  renderer.autoClear = true;
+  renderer.setRenderTarget(null);
+  accumPlane.visible = false;
+  for (const r of restore.reverse()) { if (r.length === 1) r[0].visible = true; else { r[0].colorWrite = r[1]; r[0].depthWrite = r[2]; } }
+  scene.background = bg;
+  sun.position.copy(sunWas.pos); sun.intensity = sunWas.i;
+  heatPlane.visible = true;
+  $('lmax').textContent = `${heatHours.toFixed(1)}시간`;
+}
+function isInModel(o) { while (o) { if (o === modelRoot) return true; o = o.parent; } return false; }
+function setHeat(on) {
+  heatOn = on;
+  $('heat').classList.toggle('on', on); $('heat').setAttribute('aria-pressed', on);
+  $('heat').textContent = on ? '일조 시간 지도 끄기' : '일조 시간 지도 보기';
+  $('legend').style.display = on ? 'block' : 'none';
+  if (on) { $('busy').style.display = 'block'; requestAnimationFrame(() => requestAnimationFrame(() => { computeHeat(); $('busy').style.display = 'none'; })); }
+  else { heatPlane.visible = false; $('probe').style.display = 'none'; }
+}
+// Hover probe: read the accumulated value under the pointer
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), px = new Uint16Array(4);
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!heatOn || e.pointerType === 'touch' && e.buttons) return;
+  ndc.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObject(heatPlane)[0];
+  const pr = $('probe');
+  if (!hit) { pr.style.display = 'none'; return; }
+  const x = Math.min(511, Math.floor(hit.uv.x * 512)), y = Math.min(511, Math.floor(hit.uv.y * 512));
+  renderer.readRenderTargetPixels(accum, x, y, 1, 1, px);
+  const shade = THREE.DataUtils.fromHalfFloat(px[0]);
+  const hrs = Math.max(0, (1 - shade) * heatHours), hh = Math.floor(hrs), mm = Math.round((hrs - hh) * 60);
+  pr.textContent = `직사광 ${hh}시간 ${mm}분`;
+  pr.style.left = e.clientX + 'px'; pr.style.top = e.clientY + 'px'; pr.style.display = 'block';
+});
+renderer.domElement.addEventListener('pointerleave', () => { $('probe').style.display = 'none'; });
+
+/* ---------- Loading files ---------- */
+function loadFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  const url = URL.createObjectURL(file);
+  const done = obj => {
+    URL.revokeObjectURL(url);
+    setModel(obj);
+    $('caption').textContent = `${file.name} · ${S.lat.toFixed(3)}, ${S.lng.toFixed(3)}`;
+  };
+  const fail = err => { URL.revokeObjectURL(url); alertBox(`파일을 읽지 못했어요 (${err?.message || err}). GLB나 OBJ로 다시 내보내 보세요.`); };
+  if (ext === 'obj') { rawUp = 'z'; setZup(); new OBJLoader().load(url, done, undefined, fail); }
+  else if (ext === 'glb' || ext === 'gltf') { rawUp = 'y'; setZup(); new GLTFLoader().load(url, g => done(g.scene), undefined, fail); }
+  else fail('GLB, GLTF, OBJ만 돼요');
+}
+function alertBox(msg) { const b = $('busy'); b.textContent = msg; b.style.display = 'block'; setTimeout(() => { b.style.display = 'none'; b.textContent = '계산 중…'; }, 4200); }
+function setZup() { const on = rawUp === 'z'; $('zup').classList.toggle('on', on); $('zup').setAttribute('aria-pressed', on); }
+
+/* ---------- UI wiring ---------- */
+function syncInputs() { $('lat').value = S.lat; $('lng').value = S.lng; $('tz').value = S.tz; }
+function matchPreset() {
+  const v = [...$('preset').options].find(o => { if (o.value === 'custom') return false; const [a, b] = o.value.split(',').map(Number); return Math.abs(a - S.lat) < 0.01 && Math.abs(b - S.lng) < 0.01; });
+  $('preset').value = v ? v.value : 'custom';
+}
+$('preset').onchange = e => { if (e.target.value === 'custom') return; const [a, b, t] = e.target.value.split(',').map(Number); S.lat = a; S.lng = b; S.tz = t; syncInputs(); update(); heatDirty(); };
+for (const k of ['lat', 'lng', 'tz']) $(k).onchange = e => { const v = parseFloat(e.target.value); if (!Number.isFinite(v)) return syncInputs(); S[k] = v; matchPreset(); update(); heatDirty(); };
+$('geo').onclick = () => {
+  if (!navigator.geolocation) return alertBox('이 브라우저는 위치를 알려 주지 않아요');
+  navigator.geolocation.getCurrentPosition(pos => {
+    S.lat = +pos.coords.latitude.toFixed(4); S.lng = +pos.coords.longitude.toFixed(4); S.tz = -new Date().getTimezoneOffset() / 60;
+    syncInputs(); matchPreset(); update(); heatDirty();
+  }, () => alertBox('위치를 가져오지 못했어요'));
+};
+$('date').oninput = e => { S.doy = +e.target.value; update(); heatDirty(); };
+$('time').oninput = e => { S.min = +e.target.value; update(); };
+document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { S.doy = +b.dataset.d; update(); heatDirty(); });
+$('now').onclick = () => {
+  const n = new Date(Date.now() + S.tz * 36e5);
+  S.doy = Math.min(365, Math.floor((Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()) - Date.UTC(n.getUTCFullYear(), 0, 1)) / DAY) + 1);
+  S.min = Math.round((n.getUTCHours() * 60 + n.getUTCMinutes()) / 5) * 5 % 1440; update(); heatDirty();
+};
+let playing = false;
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '❚❚' : '▶'; $('play').setAttribute('aria-pressed', playing); };
+$('north').oninput = e => { S.north = +e.target.value; $('northv').textContent = `${S.north}°`; update(); heatDirty(); };
+$('unit').onchange = () => { if (modelRoot && !modelRoot.userData.isDemo) fitModel(); };
+$('zup').onclick = () => { rawUp = rawUp === 'z' ? 'y' : 'z'; setZup(); if (modelRoot && !modelRoot.userData.isDemo) fitModel(); };
+$('mat').onclick = () => { const on = $('mat').getAttribute('aria-pressed') !== 'true'; $('mat').setAttribute('aria-pressed', on); $('mat').classList.toggle('on', on); applyMaterial(); };
+$('demo').onclick = () => { S.north = 0; $('north').value = 0; $('northv').textContent = '0°'; setModel(demoModel(), { isDemo: true }); $('caption').textContent = '예시: 목포 원도심 시장 리모델링 (간략 매스). 내 모델을 올리면 그 자리의 해와 그림자를 볼 수 있어요.'; };
+$('heat').onclick = () => setHeat(!heatOn);
+$('window').onchange = heatDirty;
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+$('file').onchange = e => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; };
+addEventListener('dragover', e => { e.preventDefault(); drop.style.borderColor = 'var(--sun)'; });
+addEventListener('dragleave', () => { drop.style.borderColor = ''; });
+addEventListener('drop', e => { e.preventDefault(); drop.style.borderColor = ''; const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+$('png').onclick = () => {
+  renderer.render(scene, camera);
+  const a = document.createElement('a');
+  a.download = `sun-${dateLabel(S.doy).replace(/\s/g, '')}-${fmt(S.min).replace(':', '')}.png`;
+  a.href = renderer.domElement.toDataURL('image/png'); a.click();
+};
+$('link').onclick = async () => { writeHash(); await new Promise(r => setTimeout(r, 300)); try { await navigator.clipboard.writeText(location.href); alertBox('링크를 복사했어요'); } catch { alertBox(location.href); } };
+$('menu').onclick = () => { const o = document.body.classList.toggle('open'); $('menu').setAttribute('aria-expanded', o); };
+
+// Slider tick labels
+$('months').innerHTML = [...Array(12)].map((_, i) => `<span>${i + 1}월</span>`).join('');
+$('hours').innerHTML = [0, 3, 6, 9, 12, 15, 18, 21, 24].map(h => `<span>${h}</span>`).join('');
+$('date').max = (YEAR % 4 === 0 && YEAR % 100 !== 0) || YEAR % 400 === 0 ? 366 : 365;
+
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+/* ---------- Go ---------- */
+syncInputs(); matchPreset();
+setModel(demoModel(), { isDemo: true });
+let lastT = performance.now();
+renderer.setAnimationLoop(t => {
+  const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+  if (playing) { S.min = (S.min + dt * (reduceMotion ? 40 : 120)) % 1440; update(); }
+  controls.update();
+  renderer.render(scene, camera);
+});
+window.__sun = { S, sunPosition, update, computeHeat, setHeat };
+</script>
+</body>
+</html>
