@@ -360,9 +360,9 @@ const pathTracer = new WebGLPathTracer(renderer);
 pathTracer.bounces = 4;
 pathTracer.transmissiveBounces = 12;   // thin double-sided panes: too few and glass turns to black specks
 pathTracer.filterGlossyFactor = .5;
-pathTracer.minSamples = 3;
+pathTracer.minSamples = 32;          // keep the clean preview until the path-traced image is past its grainy start
 pathTracer.renderDelay = 250;
-pathTracer.fadeDuration = 600;
+pathTracer.fadeDuration = 1200;
 pathTracer.dynamicLowRes = false;   // raster preview (with soft shadows) while the camera moves
 pathTracer.tiles.set(2, 2);
 let quality = +(Q.get('q') || 0.75);
@@ -506,7 +506,7 @@ function frame(t) {
     if (s !== lastSamples) {
       lastSamples = s;
       const live = $('pt').checked;
-      setStatus(!live ? '미리보기' : s === -2 ? '패스트레이서 셰이더 준비 중 (처음 한 번, 수십 초)' : s < 1 ? '멈추면 사진처럼 다듬어요' : s >= MAXS ? `<b>완성</b> · ${s} 샘플` : `사진 다듬는 중 <b>${s}</b>`);
+      setStatus(!live ? '미리보기' : s === -2 ? '패스트레이서 셰이더 준비 중 (처음 한 번, 수십 초)' : s < 1 ? '멈추면 사진처럼 다듬어요' : s >= MAXS ? `<b>완성</b> · ${s} 샘플` : s < pathTracer.minSamples ? `사진 만드는 중 <b>${Math.round(s / pathTracer.minSamples * 100)}%</b>` : `사진 다듬는 중 <b>${s}</b>`);
       $('bar').firstChild.style.width = live ? Math.min(100, s / MAXS * 100) + '%' : 0;
     }
   } else renderer.render(scene, camera);
