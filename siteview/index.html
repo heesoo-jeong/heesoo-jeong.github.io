@@ -184,6 +184,7 @@ async function openStreet(){
   const key=($('kKey').value||store.get('kKey')).trim();
   if(!key){ $('keyWrap').hidden=false; $('kKey').focus(); status('카카오 JavaScript 키를 한 번만 넣어 주세요. 이 브라우저에 저장돼요.',8000); return false; }
   store.set('kKey',key);
+  document.body.classList.add('pv'); // Kakao sizes the roadview from its container, so show it first
   await loadKakao(key);
   if(!pv.rv){ pv.rv=new kakao.maps.Roadview($('pano')); pv.rc=new kakao.maps.RoadviewClient();
     kakao.maps.event.addListener(pv.rv,'init',()=>{ const w=rvWhere(); if(!w) return; // face the building
@@ -192,7 +193,7 @@ async function openStreet(){
   const at=pvAt||pr.street||{lat:pr.lat,lon:pr.lon}, pos=new kakao.maps.LatLng(at.lat,at.lon);
   const id=await new Promise(r=>pv.rc.getNearestPanoId(pos,(pvAt||pr.street)?50:120,r));
   if(id===null||id===undefined) throw new Error('그 근처에는 로드뷰가 없어요. 조감에서 길 위를 눌러 보세요.');
-  document.body.classList.add('pv'); pv.rv.setPanoId(id,pos); pv.rv.relayout();
+  pv.rv.setPanoId(id,pos); pv.rv.relayout();
   if(!pv.on){ overlay(true); pv.on=true; pvSync(); }
   return true;
 }
@@ -202,7 +203,7 @@ function setMode(m){ $('mBird').classList.toggle('on',m==='bird'); $('mStreet').
   $('hint').textContent=m==='bird'?'조감에서 길을 누르면 그 자리에서 거리뷰가 열려요.':'거리뷰는 보기 전용이에요. 드래그로 둘러보고 휠로 넓게·좁게 볼 수 있어요.'; }
 $('mBird').onclick=()=>{ closeStreet(); setMode('bird'); birdView(true); };
 $('mStreet').onclick=async()=>{ $('mStreet').disabled=true;
-  try{ if(await openStreet()){ setMode('street'); $('keyWrap').hidden=true; } }catch(e){ status(e.message,9000); closeStreet(); setMode('bird'); }
+  try{ if(await openStreet()){ setMode('street'); $('keyWrap').hidden=true; } }catch(e){ status(e.message,9000); closeStreet(); document.body.classList.remove('pv'); setMode('bird'); }
   finally{ $('mStreet').disabled=false; } };
 $('kKey').addEventListener('keydown',e=>{ if(e.key==='Enter') $('mStreet').click(); });
 addEventListener('resize',()=>{ if(pv.rv) pv.rv.relayout(); });
