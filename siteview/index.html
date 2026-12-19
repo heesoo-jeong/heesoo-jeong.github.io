@@ -592,8 +592,9 @@ const PV={
     where(){ const c=pv.rv&&pv.rv.getPanoId&&pv.rv.getPanoId()&&pv.rv.getPosition(); return c?{lat:c.getLat(),lng:c.getLng()}:null; },
     // Kakao gives an integer zoom instead of an angle. Measured on a real roadview (Dec 2026): the vertical
     // angle stays fixed when the window changes shape, ~62° at zoom 0, and each zoom step is ~1.3× tighter.
+    // Kakao's tilt is positive when looking down, so it is flipped. Checked against OSM masses on Sejong-daero.
     view(){ const v=pv.rv&&pv.rv.getViewpoint(); if(!v) return null; const z=+v.zoom||0;
-      return {pan:+v.pan||0,tilt:+v.tilt||0,axis:'v',fov:C.Math.toDegrees(2*Math.atan(Math.tan(C.Math.toRadians(31))/Math.pow(1.3,z)))}; }
+      return {pan:+v.pan||0,tilt:-(+v.tilt||0),axis:'v',fov:C.Math.toDegrees(2*Math.atan(Math.tan(C.Math.toRadians(31))/Math.pow(1.3,z)))}; }
   }
 };
 function pvSync(){
