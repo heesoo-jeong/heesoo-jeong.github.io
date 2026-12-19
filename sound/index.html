@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>소리 지도 — Heesoo Jeong</title>
+<meta name="description" content="현장에서 녹음한 소리를 평면도 위에 놓고, 커서가 있는 자리의 소리를 들어 보는 도구">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f5f5f0'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23121212'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23121212' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23121212' stroke-width='1.2' opacity='.45'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
+<script>/* GoatCounter: top-level visits only */if(window.top===window){var g=document.createElement("script");g.async=true;g.src="https://gc.zgo.at/count.js";g.dataset.goatcounter="https://heesoojeong.goatcounter.com/count";document.head.appendChild(g)}</script>
+<style>
+:root{--paper:#f5f5f0;--ink:#121212;--muted:#77766f;--line:#d8d7cf;--card:#fff;--accent:#354dff;--panel:rgba(255,255,252,.92);--shadow:0 6px 24px rgba(0,0,0,.10),0 0 0 1px rgba(0,0,0,.06)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font-family:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-font-smoothing:antialiased;font-size:13px}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+#stage{position:fixed;inset:0;right:var(--side,320px);touch-action:none}
+body.embed #stage,body.listen #stage{right:0}
+canvas{display:block;width:100%;height:100%}
+.pill{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:10px;box-shadow:var(--shadow)}
+#top{position:fixed;top:14px;left:14px;display:flex;gap:8px;align-items:center;z-index:5}
+#brand{padding:8px 12px;font-weight:700;letter-spacing:-.3px}
+#brand small{font-weight:400;color:var(--muted);margin-left:6px}
+.seg{display:flex;padding:3px;gap:2px}
+.seg button{height:30px;padding:0 12px;border-radius:7px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#start{position:fixed;inset:0;right:var(--side,320px);display:grid;place-items:center;z-index:4;pointer-events:none}
+body.embed #start,body.listen #start{right:0}
+#start button{pointer-events:auto;padding:14px 20px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:15px;box-shadow:var(--shadow)}
+#hint{position:fixed;left:14px;bottom:14px;padding:8px 12px;color:var(--muted);z-index:5;max-width:min(520px,calc(100% - 28px))}
+#side{position:fixed;top:0;right:0;bottom:0;width:320px;background:var(--card);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:6}
+body.embed #side,body.listen #side{display:none}
+#side header{padding:16px 16px 10px;border-bottom:1px solid var(--line)}
+#side h2{margin:0 0 4px;font-size:15px}
+#side p{margin:0;color:var(--muted);line-height:1.5}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.btn{height:30px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--paper);display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--ink)}
+.btn.dark{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#list{flex:1;overflow:auto;padding:8px 10px 16px}
+.pt{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;background:#fff}
+.pt.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.pt .h{display:flex;gap:8px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.pt input[type=text]{flex:1;min-width:0;border:0;border-bottom:1px solid transparent;padding:2px 0;font-weight:600;background:none}
+.pt input[type=text]:focus{border-bottom-color:var(--line);outline:none}
+.pt .del{color:var(--muted);width:24px;height:24px;border-radius:6px}
+.pt .del:hover{background:var(--paper);color:var(--ink)}
+.pt label{display:grid;grid-template-columns:56px 1fr 34px;align-items:center;gap:8px;margin-top:8px;color:var(--muted)}
+.pt label span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.pt select{width:100%;border:1px solid var(--line);border-radius:6px;padding:4px;background:var(--paper)}
+.pt .file{grid-column:2/4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--ink)}
+.empty{color:var(--muted);padding:16px 6px;line-height:1.6}
+#drop{position:fixed;inset:0;background:rgba(53,77,255,.08);border:2px dashed var(--accent);z-index:20;display:grid;place-items:center;font-size:16px;color:var(--accent);pointer-events:none}
+@media (max-width:760px){
+  :root{--side:0px}
+  #side{top:auto;left:0;width:auto;height:44vh;border-left:0;border-top:1px solid var(--line)}
+  #stage,#start{bottom:44vh}
+  body.embed #stage,body.listen #stage,body.embed #start,body.listen #start{bottom:0}
+  #hint{display:none}
+  #brand small{display:none}
+}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv" aria-label="평면도 위 소리 지도. 마우스나 손가락을 움직이면 그 위치의 소리가 들립니다."></canvas></div>
+
+<div id="top">
+  <div id="brand" class="pill">소리 지도<small>Sound Map</small></div>
+  <div class="seg pill" role="group" aria-label="모드" id="modes">
+    <button type="button" data-mode="edit" aria-pressed="true">편집</button>
+    <button type="button" data-mode="listen" aria-pressed="false">듣기</button>
+  </div>
+</div>
+<div id="start"><button type="button" id="startBtn">▶ 소리 켜기</button></div>
+<div id="hint" class="pill">평면도를 클릭하면 소리 지점이 생겨요. 오디오 파일을 평면도 위로 끌어다 놓아도 돼요. 마우스를 움직이면 그 자리의 소리가 섞여 들려요.</div>
+
+<aside id="side" aria-label="편집 패널">
+  <header>
+    <h2>평면도와 소리</h2>
+    <p>평면도 이미지와 현장 녹음을 올려 두면 브라우저에만 저장돼요. 내보내기로 파일 하나에 담아 포트폴리오에 넣을 수 있어요.</p>
+    <div class="row">
+      <button class="btn dark" id="planBtn" type="button">평면도 올리기</button>
+      <button class="btn" id="audioBtn" type="button">소리 파일 추가</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="exportBtn" type="button">내보내기</button>
+      <button class="btn" id="importBtn" type="button">불러오기</button>
+      <button class="btn" id="resetBtn" type="button">예시로 초기화</button>
+    </div>
+  </header>
+  <div id="list"></div>
+</aside>
+<div id="drop" hidden>여기에 놓기 (이미지 = 평면도, 오디오 = 소리 지점)</div>
+
+<input type="file" id="planIn" accept="image/*" hidden>
+<input type="file" id="audioIn" accept="audio/*" multiple hidden>
+<input type="file" id="importIn" accept=".json,application/json" hidden>
+<input type="file" id="replaceIn" accept="audio/*" hidden>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const params = new URLSearchParams(location.search);
+const EMBED = params.has('embed') || params.has('src');
+if (EMBED) document.body.classList.add('embed');
+
+const COLORS = ['#354dff','#e2553a','#2f9461','#c98a12','#8a4bd6','#0f8fa8','#d1437f','#5b6b2f'];
+const SYNTHS = {
+  birds:  '새소리 (예시)',
+  water:  '물소리 (예시)',
+  steps:  '발소리 (예시)',
+  wind:   '바람 (예시)',
+  street: '큰길 소음 (예시)',
+  bell:   '종소리 (예시)'
+};
+
+/* ---------- state ---------- */
+// point: {id,x,y (0..1 of plan), r (fraction of plan width), vol, label, color, kind:'synth'|'file', synth?, blob?, fileName?}
+let state = { plan: null, points: [] };
+let planImg = null, planBlobUrl = null;
+let selected = null, mode = EMBED ? 'listen' : 'edit';
+let listener = null; // {x,y} normalized, null when outside
+let actx = null, master = null;
+const voices = new Map(); // id -> {src,gain,pan,level,bufferKey}
+const buffers = new Map(); // key -> AudioBuffer
+
+/* ---------- storage (IndexedDB) ---------- */
+const DB = 'soundmap', STORE = 'kv';
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function save() {
+  if (EMBED) return;
+  try { const db = await idb(); const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put({ plan: state.plan, points: state.points }, 'project'); } catch (e) { console.warn('save failed', e); }
+}
+let saveT; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 300); };
+async function load() { try { const db = await idb(); return await new Promise(res => { const r = db.transaction(STORE).objectStore(STORE).get('project'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch { return null; } }
+
+/* ---------- demo plan ---------- */
+function demoPlanSVG() {
+  const s = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100">
+<rect width="1600" height="1100" fill="#f5f5f0"/>
+<g fill="none" stroke="#bdbcb3" stroke-width="2"><path d="M0 980H1600M0 1060H1600" stroke-dasharray="24 16"/></g>
+<text x="40" y="1035" font-family="Arial" font-size="26" fill="#9a998f" letter-spacing="4">MAIN ROAD</text>
+<rect x="1180" y="80" width="90" height="900" fill="#ebeae3"/>
+<text x="1225" y="560" font-family="Arial" font-size="22" fill="#9a998f" letter-spacing="4" transform="rotate(-90 1225 560)" text-anchor="middle">ALLEY</text>
+<g fill="none" stroke="#121212" stroke-width="14" stroke-linejoin="miter">
+<path d="M160 120H1120V900H160Z"/>
+</g>
+<g fill="none" stroke="#121212" stroke-width="6">
+<path d="M160 420H520M640 420H700V900M700 120V300M700 640H1120M940 640V900M520 120V420"/>
+<path d="M430 420V560M300 560H430"/>
+</g>
+<rect x="760" y="200" width="300" height="360" fill="#e6efe3" stroke="#6f8f63" stroke-width="3" stroke-dasharray="10 8"/>
+<circle cx="910" cy="380" r="50" fill="none" stroke="#6f8f63" stroke-width="3"/>
+<circle cx="840" cy="270" r="28" fill="none" stroke="#6f8f63" stroke-width="2"/>
+<circle cx="1000" cy="490" r="34" fill="none" stroke="#6f8f63" stroke-width="2"/>
+<rect x="240" y="700" width="120" height="70" fill="#dfe9f2" stroke="#5b7c99" stroke-width="3"/>
+<g fill="#f5f5f0"><rect x="1110" y="720" width="22" height="120"/><rect x="560" y="890" width="120" height="22"/></g>
+<g font-family="Arial" font-size="24" fill="#121212" letter-spacing="2">
+<text x="250" y="280">ROOM</text><text x="560" y="280">HALL</text><text x="790" y="610">COURTYARD</text>
+<text x="230" y="660">KITCHEN</text><text x="760" y="780">STUDIO</text><text x="990" y="780">ENTRY</text>
+</g>
+<g font-family="Arial" font-size="18" fill="#77766f"><text x="160" y="80">SITE SOUND MAP — EXAMPLE PLAN</text></g>
+<g stroke="#121212" stroke-width="2"><path d="M1480 120v80M1480 120l-14 26M1480 120l14 26"/></g><text x="1471" y="230" font-family="Arial" font-size="22">N</text>
+</svg>`;
+  return new Blob([s], { type: 'image/svg+xml' });
+}
+function demoState() {
+  return { plan: demoPlanSVG(), points: [
+    { x: .57, y: .35, r: .16, label: '마당 나무', synth: 'birds' },
+    { x: .20, y: .67, r: .10, label: '부엌 수돗가', synth: 'water' },
+    { x: .77, y: .50, r: .12, label: '골목', synth: 'steps' },
+    { x: .42, y: .93, r: .30, label: '큰길', synth: 'street' },
+    { x: .24, y: .30, r: .13, label: '창가 바람', synth: 'wind' }
+  ].map((p, i) => ({ id: uid(), vol: .9, kind: 'synth', color: COLORS[i % COLORS.length], ...p })) };
+}
+function uid() { return Math.random().toString(36).slice(2, 10); }
+
+/* ---------- synthesized example sounds ---------- */
+function synthBuffer(kind) {
+  const sr = actx.sampleRate, len = Math.floor(sr * 8), L = new Float32Array(len), R = new Float32Array(len);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const noise = () => rnd() * 2 - 1;
+  if (kind === 'wind' || kind === 'street') {
+    let b = 0, b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr; b = (b + .02 * noise()) / 1.02; b2 = b2 * .995 + b * .005;
+      const swell = kind === 'wind' ? .45 + .55 * Math.pow(Math.sin(Math.PI * t / 8 * 3) ** 2, 1.5) : .7 + .3 * Math.sin(2 * Math.PI * t / 8);
+      let v = kind === 'wind' ? (b * 3.2 - b2 * 2) * swell : b * 2.6 * swell + .05 * Math.sin(2 * Math.PI * 55 * t);
+      L[i] = v; R[i] = v;
+    }
+    if (kind === 'street') { // passing cars
+      for (const c of [1.2, 4.6, 6.4]) { const s0 = c * sr, d = 1.6 * sr; let lp = 0;
+        for (let i = 0; i < d && s0 + i < len; i++) { const e = Math.sin(Math.PI * i / d) ** 2; lp = lp * .9 + noise() * .1; const pan = i / d; const v = lp * 2.2 * e; L[s0 + i | 0] += v * (1 - pan); R[s0 + i | 0] += v * pan; } }
+    }
+  } else if (kind === 'water') {
+    let lp = 0;
+    for (let i = 0; i < len; i++) { const n = noise(); const hp = n - lp; lp = lp * .7 + n * .3; L[i] = R[i] = hp * .12; }
+    for (let k = 0; k < 90; k++) { // droplets / bubbles
+      const s0 = Math.floor(rnd() * (len - sr * .1)), f0 = 500 + rnd() * 1300, d = Math.floor(sr * (.03 + rnd() * .05)), a = .15 + rnd() * .2, side = rnd();
+      let ph = 0; for (let i = 0; i < d; i++) { const t = i / d; ph += 2 * Math.PI * f0 * (1 + t * .8) / sr; const v = Math.sin(ph) * a * (1 - t) ** 2; L[s0 + i] += v * (1 - side * .6); R[s0 + i] += v * (.4 + side * .6); }
+    }
+  } else if (kind === 'birds') {
+    for (let i = 0; i < len; i++) { L[i] = R[i] = noise() * .006; }
+    let t = .2; while (t < 7.6) {
+      const notes = 2 + Math.floor(rnd() * 5), base = 2600 + rnd() * 1800, side = rnd(), up = rnd() > .5;
+      for (let n = 0; n < notes; n++) {
+        const s0 = Math.floor((t + n * .11) * sr), d = Math.floor(sr * (.06 + rnd() * .04)); let ph = 0;
+        for (let i = 0; i < d && s0 + i < len; i++) { const u = i / d; const f = base * (up ? 1 + u * .35 : 1.35 - u * .35) + 300 * Math.sin(u * 30); ph += 2 * Math.PI * f / sr; const v = Math.sin(ph) * Math.sin(Math.PI * u) * .22; L[s0 + i] += v * (1 - side); R[s0 + i] += v * side; }
+      }
+      t += .6 + rnd() * 1.4;
+    }
+  } else if (kind === 'steps') {
+    for (let i = 0; i < len; i++) L[i] = R[i] = noise() * .004;
+    for (let k = 0, t = .15; t < 7.8; k++, t += .52 + (rnd() - .5) * .04) {
+      const s0 = Math.floor(t * sr), d = Math.floor(sr * .09), a = (k % 2 ? .5 : .6) * (.85 + rnd() * .3); let lp = 0, side = k % 2 ? .4 : .6;
+      for (let i = 0; i < d; i++) { const u = i / d; lp = lp * .55 + noise() * .45; const thump = Math.sin(2 * Math.PI * 90 * i / sr) * .6; const v = (lp + thump) * a * Math.exp(-u * 7); L[s0 + i] += v * (1 - side) * 1.4; R[s0 + i] += v * side * 1.4; }
+    }
+  } else if (kind === 'bell') {
+    for (const st of [0, 4]) { const s0 = Math.floor((st + .1) * sr);
+      for (const [f, a, dec] of [[220, .35, 1.2], [440, .2, 1.8], [597, .14, 2.4], [880, .08, 3], [1170, .05, 4]])
+        for (let i = 0; s0 + i < len && i < 4 * sr; i++) { const v = Math.sin(2 * Math.PI * f * i / sr) * a * Math.exp(-dec * i / sr); L[s0 + i] += v; R[s0 + i] += v; } }
+  }
+  // seamless loop: crossfade tail into head
+  const xf = Math.floor(sr * .3);
+  for (let i = 0; i < xf; i++) { const w = i / xf; L[i] = L[i] * w + L[len - xf + i] * (1 - w); R[i] = R[i] * w + R[len - xf + i] * (1 - w); }
+  const buf = actx.createBuffer(2, len - xf, sr); buf.copyToChannel(L.subarray(0, len - xf), 0); buf.copyToChannel(R.subarray(0, len - xf), 1);
+  return buf;
+}
+
+/* ---------- audio graph ---------- */
+function ensureAudio() {
+  if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+  master = actx.createGain(); master.gain.value = .9; master.connect(comp); comp.connect(actx.destination);
+  syncVoices();
+  $('#start').hidden = true;
+}
+async function bufferFor(p) {
+  const key = p.kind === 'synth' ? 'synth:' + p.synth : 'file:' + p.id + ':' + (p.fileName || '');
+  if (buffers.has(key)) return [key, buffers.get(key)];
+  let buf;
+  if (p.kind === 'synth') buf = synthBuffer(p.synth);
+  else { const ab = await p.blob.arrayBuffer(); buf = await actx.decodeAudioData(ab); }
+  buffers.set(key, buf); return [key, buf];
+}
+async function syncVoices() {
+  if (!actx) return;
+  const ids = new Set(state.points.map(p => p.id));
+  for (const [id, v] of voices) if (!ids.has(id)) { stopVoice(v); voices.delete(id); }
+  for (const p of state.points) {
+    let key, buf;
+    try { [key, buf] = await bufferFor(p); } catch (e) { console.warn('decode failed', p.fileName, e); p.error = true; renderList(); continue; }
+    const cur = voices.get(p.id);
+    if (cur && cur.key === key) continue;
+    if (cur) stopVoice(cur);
+    const src = actx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const gain = actx.createGain(); gain.gain.value = 0;
+    const pan = actx.createStereoPanner ? actx.createStereoPanner() : null;
+    src.connect(gain); if (pan) { gain.connect(pan); pan.connect(master); } else gain.connect(master);
+    src.start(0, Math.random() * buf.duration); // desync loops
+    voices.set(p.id, { src, gain, pan, key, level: 0 });
+  }
+}
+function stopVoice(v) { try { v.gain.gain.setTargetAtTime(0, actx.currentTime, .05); v.src.stop(actx.currentTime + .3); } catch {} }
+
+const smooth = t => { t = Math.min(1, Math.max(0, t)); return 1 - t * t * (3 - 2 * t); };
+function updateMix() {
+  const aspect = planImg ? planImg.naturalHeight / planImg.naturalWidth : 1;
+  for (const p of state.points) {
+    let g = 0, pn = 0;
+    if (listener) {
+      const dx = listener.x - p.x, dy = (listener.y - p.y) * aspect, d = Math.hypot(dx, dy);
+      g = smooth(d / p.r) * p.vol;
+      pn = Math.max(-1, Math.min(1, -dx / p.r)) * .7;
+    }
+    const v = voices.get(p.id);
+    p._level = g;
+    if (v && actx) { v.gain.gain.setTargetAtTime(g, actx.currentTime, .08); if (v.pan) v.pan.pan.setTargetAtTime(pn, actx.currentTime, .08); }
+  }
+}
+
+/* ---------- drawing ---------- */
+let fit = { x: 0, y: 0, w: 1, h: 1 };
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function computeFit() {
+  const W = cv.clientWidth, H = cv.clientHeight, pad = EMBED ? 12 : 28;
+  const iw = planImg ? planImg.naturalWidth || 1600 : 1600, ih = planImg ? planImg.naturalHeight || 1100 : 1100;
+  const s = Math.min((W - pad * 2) / iw, (H - pad * 2 - (EMBED ? 0 : 40)) / ih);
+  fit = { w: iw * s, h: ih * s }; fit.x = (W - fit.w) / 2; fit.y = (H - fit.h) / 2 + (EMBED ? 0 : 20);
+}
+const toScreen = (x, y) => [fit.x + x * fit.w, fit.y + y * fit.h];
+const toPlan = (sx, sy) => [(sx - fit.x) / fit.w, (sy - fit.y) / fit.h];
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; }
+
+function draw(now) {
+  const W = cv.clientWidth, H = cv.clientHeight;
+  ctx.clearRect(0, 0, W, H);
+  computeFit();
+  if (planImg) { ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.08)'; ctx.shadowBlur = 18; ctx.fillStyle = '#fff'; ctx.fillRect(fit.x, fit.y, fit.w, fit.h); ctx.restore(); ctx.drawImage(planImg, fit.x, fit.y, fit.w, fit.h); }
+  updateMix();
+  const t = now / 1000;
+  for (const p of state.points) {
+    const [sx, sy] = toScreen(p.x, p.y), rr = p.r * fit.w, lv = p._level || 0, sel = selected === p.id;
+    // reach
+    const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr);
+    grad.addColorStop(0, hexA(p.color, .10 + lv * .25)); grad.addColorStop(1, hexA(p.color, 0));
+    ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(sx, sy, rr, 0, 7); ctx.fill();
+    ctx.strokeStyle = hexA(p.color, sel ? .9 : (mode === 'edit' ? .45 : .18)); ctx.lineWidth = sel ? 1.6 : 1; ctx.setLineDash(mode === 'edit' ? [5, 5] : []);
+    ctx.beginPath(); ctx.arc(sx, sy, rr, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    // ripples while audible
+    if (lv > .02 && actx) for (let k = 0; k < 3; k++) { const ph = (t * .7 + k / 3) % 1; ctx.strokeStyle = hexA(p.color, (1 - ph) * lv * .7); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(sx, sy, 8 + ph * rr * .55, 0, 7); ctx.stroke(); }
+    // dot
+    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(sx, sy, 6 + lv * 4, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    if (mode === 'edit' && sel) { const [hx, hy] = [sx + rr, sy]; ctx.fillStyle = '#fff'; ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy, 6, 0, 7); ctx.fill(); ctx.stroke(); }
+    // label
+    if (p.label && (mode === 'edit' || lv > .05)) {
+      ctx.font = '600 12px Pretendard, sans-serif'; const tw = ctx.measureText(p.label).width;
+      ctx.fillStyle = `rgba(255,255,252,${mode === 'edit' ? .9 : .4 + lv * .6})`; ctx.fillRect(sx + 11, sy - 9, tw + 10, 18);
+      ctx.fillStyle = `rgba(18,18,18,${mode === 'edit' ? 1 : .3 + lv * .7})`; ctx.fillText(p.label, sx + 16, sy + 4);
+    }
+  }
+  if (listener) {
+    const [lx, ly] = toScreen(listener.x, listener.y);
+    ctx.strokeStyle = '#121212'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(lx, ly, 13, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#121212'; ctx.beginPath(); ctx.arc(lx, ly, 3, 0, 7); ctx.fill();
+  }
+  requestAnimationFrame(draw);
+}
+
+/* ---------- pointer ---------- */
+let drag = null;
+function hit(sx, sy) {
+  for (let i = state.points.length - 1; i >= 0; i--) {
+    const p = state.points[i], [px, py] = toScreen(p.x, p.y), rr = p.r * fit.w;
+    if (mode === 'edit' && selected === p.id && Math.hypot(sx - px - rr, sy - py) < 10) return { p, what: 'radius' };
+    if (Math.hypot(sx - px, sy - py) < 12) return { p, what: 'move' };
+  }
+  return null;
+}
+function local(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function setListener(sx, sy) {
+  const [x, y] = toPlan(sx, sy);
+  listener = (x >= -.02 && x <= 1.02 && y >= -.02 && y <= 1.02) ? { x, y } : null;
+}
+cv.addEventListener('pointerdown', e => {
+  ensureAudio();
+  const [sx, sy] = local(e);
+  if (mode === 'listen') { cv.setPointerCapture(e.pointerId); setListener(sx, sy); return; }
+  const h = hit(sx, sy);
+  if (h) { selected = h.p.id; drag = h; cv.setPointerCapture(e.pointerId); renderList(); return; }
+  const [x, y] = toPlan(sx, sy);
+  if (x < 0 || x > 1 || y < 0 || y > 1) { selected = null; renderList(); return; }
+  addPoint({ x, y });
+});
+cv.addEventListener('pointermove', e => {
+  const [sx, sy] = local(e);
+  if (drag) {
+    const p = drag.p, [x, y] = toPlan(sx, sy);
+    if (drag.what === 'move') { p.x = Math.min(1, Math.max(0, x)); p.y = Math.min(1, Math.max(0, y)); }
+    else { const [px, py] = toScreen(p.x, p.y); p.r = Math.max(.02, Math.min(1, Math.hypot(sx - px, sy - py) / fit.w)); syncRow(p); }
+    saveSoon(); return;
+  }
+  if (mode === 'edit') { const h = hit(sx, sy); cv.style.cursor = h ? (h.what === 'radius' ? 'ew-resize' : 'grab') : 'crosshair'; }
+  else cv.style.cursor = 'none';
+  if (e.pointerType === 'mouse' || e.buttons) setListener(sx, sy);
+});
+cv.addEventListener('pointerup', () => { drag = null; });
+cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') listener = null; });
+cv.addEventListener('pointercancel', () => { listener = null; drag = null; });
+cv.addEventListener('wheel', e => {
+  if (mode !== 'edit') return; const [sx, sy] = local(e), h = hit(sx, sy); if (!h) return;
+  e.preventDefault(); h.p.r = Math.max(.02, Math.min(1, h.p.r * (e.deltaY > 0 ? .92 : 1.08))); syncRow(h.p); saveSoon();
+}, { passive: false });
+addEventListener('keydown', e => {
+  if (mode !== 'edit' || !selected || /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') removePoint(selected);
+});
+
+/* ---------- points ---------- */
+let synthCycle = 0;
+function addPoint(o) {
+  const kinds = Object.keys(SYNTHS);
+  const p = { id: uid(), x: .5, y: .5, r: .12, vol: .9, label: '소리 ' + (state.points.length + 1), color: COLORS[state.points.length % COLORS.length], kind: 'synth', synth: kinds[synthCycle++ % kinds.length], ...o };
+  state.points.push(p); selected = p.id; renderList(); syncVoices(); saveSoon();
+  return p;
+}
+function removePoint(id) { state.points = state.points.filter(p => p.id !== id); if (selected === id) selected = null; renderList(); syncVoices(); saveSoon(); }
+function setFile(p, file) { p.kind = 'file'; p.blob = file; p.fileName = file.name; p.error = false; if (/^소리 \d+$/.test(p.label)) p.label = file.name.replace(/\.[^.]+$/, ''); renderList(); syncVoices(); saveSoon(); }
+
+/* ---------- side panel ---------- */
+const list = $('#list');
+let replaceTarget = null;
+function renderList() {
+  if (EMBED) return;
+  if (!state.points.length) { list.innerHTML = '<div class="empty">아직 소리 지점이 없어요. 평면도를 클릭하거나 오디오 파일을 끌어다 놓아 보세요.</div>'; return; }
+  list.innerHTML = '';
+  for (const p of state.points) {
+    const el = document.createElement('div'); el.className = 'pt' + (selected === p.id ? ' sel' : ''); el.dataset.id = p.id;
+    const opts = Object.entries(SYNTHS).map(([k, v]) => `<option value="synth:${k}" ${p.kind === 'synth' && p.synth === k ? 'selected' : ''}>${v}</option>`).join('');
+    el.innerHTML = `<div class="h"><span class="dot" style="background:${p.color}"></span><input type="text" aria-label="이름" value=""><button class="del" type="button" aria-label="삭제">✕</button></div>
+      <label><span>소리</span><select aria-label="소리">${p.kind === 'file' ? `<option value="file" selected>${esc(p.fileName)}</option>` : ''}${opts}<option value="upload">녹음 파일 선택…</option></select><span></span></label>
+      ${p.error ? '<label><span></span><span class="file" style="color:#c33">이 파일은 브라우저가 재생할 수 없어요</span></label>' : ''}
+      <label><span>범위</span><input type="range" min="2" max="60" step="1" data-k="r"><span class="rv"></span></label>
+      <label><span>볼륨</span><input type="range" min="0" max="100" step="1" data-k="vol"><span class="vv"></span></label>`;
+    const name = el.querySelector('input[type=text]'); name.value = p.label;
+    name.oninput = () => { p.label = name.value; saveSoon(); };
+    el.querySelector('.del').onclick = () => removePoint(p.id);
+    el.querySelector('select').onchange = e => {
+      const v = e.target.value;
+      if (v === 'upload') { replaceTarget = p; $('#replaceIn').click(); e.target.value = p.kind === 'file' ? 'file' : 'synth:' + p.synth; return; }
+      if (v.startsWith('synth:')) { p.kind = 'synth'; p.synth = v.slice(6); delete p.blob; delete p.fileName; p.error = false; renderList(); syncVoices(); saveSoon(); }
+    };
+    el.querySelector('[data-k=r]').oninput = e => { p.r = e.target.value / 100; syncRow(p); saveSoon(); };
+    el.querySelector('[data-k=vol]').oninput = e => { p.vol = e.target.value / 100; syncRow(p); saveSoon(); };
+    el.addEventListener('pointerdown', () => { if (selected !== p.id) { selected = p.id; list.querySelectorAll('.pt').forEach(n => n.classList.toggle('sel', n === el)); } });
+    list.appendChild(el); syncRow(p);
+  }
+  const s = list.querySelector('.pt.sel'); if (s) s.scrollIntoView({ block: 'nearest' });
+}
+function syncRow(p) {
+  const el = list.querySelector(`.pt[data-id="${p.id}"]`); if (!el) return;
+  el.querySelector('[data-k=r]').value = Math.round(p.r * 100); el.querySelector('.rv').textContent = Math.round(p.r * 100);
+  el.querySelector('[data-k=vol]').value = Math.round(p.vol * 100); el.querySelector('.vv').textContent = Math.round(p.vol * 100);
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- plan ---------- */
+function setPlanBlob(blob) {
+  return new Promise(res => {
+    state.plan = blob; if (planBlobUrl) URL.revokeObjectURL(planBlobUrl);
+    planBlobUrl = URL.createObjectURL(blob); const img = new Image();
+    img.onload = () => { planImg = img; res(); }; img.onerror = () => { planImg = null; res(); }; img.src = planBlobUrl;
+  });
+}
+
+/* ---------- mode ---------- */
+function setMode(m) {
+  mode = m; document.body.classList.toggle('listen', m === 'listen');
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  $('#hint').textContent = m === 'edit' ? '평면도를 클릭하면 소리 지점이 생겨요. 점은 끌어서 옮기고, 선택한 점의 테두리 손잡이나 휠로 범위를 바꿔요. 오디오 파일을 끌어다 놓아도 돼요.' : '평면도 위를 천천히 움직여 보세요. 가까운 소리일수록 크게, 왼쪽·오른쪽 방향까지 들려요.';
+  requestAnimationFrame(resize);
+}
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+/* ---------- files ---------- */
+$('#planBtn').onclick = () => $('#planIn').click();
+$('#audioBtn').onclick = () => $('#audioIn').click();
+$('#importBtn').onclick = () => $('#importIn').click();
+$('#planIn').onchange = async e => { const f = e.target.files[0]; if (f) { await setPlanBlob(f); saveSoon(); } e.target.value = ''; };
+$('#audioIn').onchange = e => { addAudioFiles([...e.target.files]); e.target.value = ''; };
+$('#replaceIn').onchange = e => { const f = e.target.files[0]; if (f && replaceTarget) setFile(replaceTarget, f); e.target.value = ''; };
+function addAudioFiles(files, at) {
+  files.forEach((f, i) => {
+    const pos = at ? { x: at[0] + i * .03, y: at[1] } : { x: .2 + (state.points.length * .13) % .6, y: .3 + (state.points.length * .17) % .4 };
+    const p = addPoint(pos); setFile(p, f);
+  });
+}
+$('#resetBtn').onclick = async () => {
+  if (!confirm('지금 지도를 지우고 예시로 되돌릴까요?')) return;
+  const d = demoState(); state.points = d.points; selected = null; await setPlanBlob(d.plan); renderList(); syncVoices(); save();
+};
+
+let dragDepth = 0;
+addEventListener('dragenter', e => { if (EMBED) return; e.preventDefault(); dragDepth++; $('#drop').hidden = false; });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', async e => {
+  e.preventDefault(); dragDepth = 0; $('#drop').hidden = true; if (EMBED) return;
+  const files = [...e.dataTransfer.files], img = files.find(f => f.type.startsWith('image/')), auds = files.filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|aac|flac|webm)$/i.test(f.name));
+  if (img) { await setPlanBlob(img); saveSoon(); }
+  if (auds.length) { const [x, y] = toPlan(...local(e)); const inside = x >= 0 && x <= 1 && y >= 0 && y <= 1; if (mode !== 'edit') setMode('edit'); addAudioFiles(auds, inside ? [x, y] : null); }
+});
+
+/* ---------- export / import (single JSON, files inlined) ---------- */
+const toDataURL = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+const fromDataURL = async u => (await fetch(u)).blob();
+$('#exportBtn').onclick = async () => {
+  const out = { format: 'heesoo-soundmap', version: 1, plan: state.plan ? await toDataURL(state.plan) : null, points: [] };
+  for (const p of state.points) { const { blob, _level, error, ...rest } = p; out.points.push(blob ? { ...rest, audio: await toDataURL(blob) } : rest); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+  a.download = 'soundmap.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+async function importJSON(obj) {
+  if (!obj || obj.format !== 'heesoo-soundmap') throw new Error('not a sound map file');
+  const pts = [];
+  for (const p of obj.points || []) { const { audio, ...rest } = p; const q = { id: uid(), vol: .9, r: .12, color: COLORS[pts.length % COLORS.length], kind: 'synth', synth: 'wind', ...rest }; if (audio) { q.blob = await fromDataURL(audio); q.kind = 'file'; } pts.push(q); }
+  state.points = pts; selected = null;
+  if (obj.plan) await setPlanBlob(await fromDataURL(obj.plan));
+  renderList(); syncVoices();
+}
+$('#importIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { await importJSON(JSON.parse(await f.text())); save(); } catch (err) { alert('소리 지도 파일을 읽지 못했어요.'); console.warn(err); }
+};
+
+/* ---------- boot ---------- */
+$('#startBtn').onclick = ensureAudio;
+addEventListener('resize', resize);
+(async () => {
+  resize();
+  const src = params.get('src');
+  if (src) {
+    try { await importJSON(await (await fetch(src)).json()); } catch (e) { console.warn(e); const d = demoState(); state.points = d.points; await setPlanBlob(d.plan); }
+  } else {
+    const saved = await load();
+    if (saved && saved.points) { state.points = saved.points; if (saved.plan) await setPlanBlob(saved.plan); }
+    else { const d = demoState(); state.points = d.points; await setPlanBlob(d.plan); }
+  }
+  if (!planImg) { const d = demoPlanSVG(); await setPlanBlob(d); }
+  setMode(mode); renderList(); requestAnimationFrame(draw);
+})();
+})();
+</script>
+</body>
+</html>
