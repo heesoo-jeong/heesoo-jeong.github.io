@@ -61,7 +61,8 @@ function status(msg,ms=4000){ const s=$('status'); s.textContent=msg; s.style.di
 // Georeferenced projects. Models are metres, Y-up glTF, origin = footprint centre at ground, +X east, -Z north.
 // Mokpo: placed by matching the studio city model's street network to OSM roads (rotation -0.7°, scale 1.00, ~1-2 m).
 const PROJECTS={
-  mokpo:{name:'목포 리모델링 아카이브',model:'../assets/models/mokpo-archive.glb',ctx:'../assets/models/mokpo-context.glb',lat:34.784436,lon:126.382613}
+  mokpo:{name:'목포 리모델링 아카이브',model:'../assets/models/mokpo-archive.glb',ctx:'../assets/models/mokpo-context.glb',lat:34.784436,lon:126.382613,
+    street:{lat:34.784283,lon:126.382198}} // default roadview spot: the 만호로 corner, ~40 m south-west, sees the whole front
 };
 const pr=PROJECTS[new URLSearchParams(location.search).get('p')]||PROJECTS.mokpo;
 $('pname').textContent=pr.name;
@@ -78,7 +79,9 @@ scene.globe.depthTestAgainstTerrain=true;
 scene.globe.baseColor=C.Color.fromCssColorString('#e9e7e1');
 scene.highDynamicRange=false;
 scene.postProcessStages.fxaa.enabled=true;
-viewer.shadowMap.size=4096; viewer.shadowMap.softShadows=true; viewer.shadowMap.maximumDistance=1500;
+viewer.shadowMap.size=4096; viewer.shadowMap.softShadows=true; viewer.shadowMap.maximumDistance=600;
+// the context massing has no normals and stripes itself with shadow acne at the default bias
+Object.assign(viewer.shadowMap._primitiveBias,{normalOffsetScale:0.6,depthBias:0.0003,normalShadingSmooth:0.3});
 viewer.clock.shouldAnimate=false;
 viewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maximumLevel:19,credit:'Imagery © Esri, Maxar, Earthstar Geographics'}));
 
@@ -186,8 +189,8 @@ async function openStreet(){
     kakao.maps.event.addListener(pv.rv,'init',()=>{ const w=rvWhere(); if(!w) return; // face the building
       const g=new C.EllipsoidGeodesic(C.Cartographic.fromDegrees(w.lng,w.lat),C.Cartographic.fromDegrees(pr.lon,pr.lat));
       pv.rv.setViewpoint({pan:(C.Math.toDegrees(g.startHeading)+360)%360,tilt:-4,zoom:-2}); }); }
-  const at=pvAt||{lat:pr.lat,lon:pr.lon}, pos=new kakao.maps.LatLng(at.lat,at.lon);
-  const id=await new Promise(r=>pv.rc.getNearestPanoId(pos,pvAt?50:120,r));
+  const at=pvAt||pr.street||{lat:pr.lat,lon:pr.lon}, pos=new kakao.maps.LatLng(at.lat,at.lon);
+  const id=await new Promise(r=>pv.rc.getNearestPanoId(pos,(pvAt||pr.street)?50:120,r));
   if(id===null||id===undefined) throw new Error('그 근처에는 로드뷰가 없어요. 조감에서 길 위를 눌러 보세요.');
   document.body.classList.add('pv'); pv.rv.setPanoId(id,pos); pv.rv.relayout();
   if(!pv.on){ overlay(true); pv.on=true; pvSync(); }
