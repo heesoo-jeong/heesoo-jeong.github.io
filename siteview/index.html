@@ -115,6 +115,8 @@ body.pv #pvBadge{display:block}
       <label for="file">.glb 파일 (라이노·스케치업·블렌더에서 glTF 바이너리로 내보내기)</label>
       <input id="file" type="file" accept=".glb,.gltf,model/gltf-binary">
       <div class="row" style="margin-top:8px"><button id="pickSite">지도에서 위치 찍기</button><button id="demo" class="n">예시 매스</button></div>
+      <label for="proj">내 프로젝트 (위치·방향 맞춰 둔 모델)</label>
+      <div class="row"><select id="proj"><option value="">고르기…</option></select><button id="projGo" class="n">열기</button></div>
       <label for="unit">모델 단위</label>
       <select id="unit"><option value="1">미터 (m)</option><option value="0.01">센티미터 (cm)</option><option value="0.001">밀리미터 (mm)</option><option value="0.0254">인치</option></select>
       <label for="axis">위쪽 축</label>
@@ -408,14 +410,15 @@ async function loadModel(url, isDemo){
     site.model=scene.primitives.add(m);
     if(pv.on) pvOpacity();
     m.readyEvent.addEventListener(()=>{
-      if($('center').checked && !isDemo){
+      if($('center').checked && !isDemo && !site.geo){
         // horizontal offset from model origin to bounding-sphere centre, in model-local metres
         const inv=C.Matrix4.inverseTransformation(C.Transforms.headingPitchRollToFixedFrame(sitePos(),new C.HeadingPitchRoll(C.Math.toRadians(site.heading),0,0)),new C.Matrix4());
         const c=C.Matrix4.multiplyByPoint(inv,m.boundingSphere.center,new C.Cartesian3());
         site.offset=[c.x,c.y]; updateModel();
       }
       const r=m.boundingSphere.radius; status(`모델 놓음 · 크기 약 ${(r*2).toFixed(0)} m${r>2000?' — 너무 크면 단위를 mm로 바꿔 보세요':''}`,6000);
-      if(r*2 > +$('cw').value){ const v=Math.min(200,Math.ceil(r*2.2)); $('cw').value=v; $('cd').value=v; $('cwV').textContent=v+' m'; $('cdV').textContent=v+' m'; updateClip(); }
+      if(site.geo) site.geo=null; // georeferenced project: clip size comes from the project
+      else if(r*2 > +$('cw').value){ const v=Math.min(200,Math.ceil(r*2.2)); $('cw').value=v; $('cd').value=v; $('cwV').textContent=v+' m'; $('cdV').textContent=v+' m'; updateClip(); }
     });
   }catch(e){ status('모델을 열지 못했어요: '+e.message,8000); console.error(e); }
 }
@@ -663,8 +666,28 @@ $('pvPan').oninput=()=>$('pvPanV').textContent=$('pvPan').value+'°';
 $('pvOpa').oninput=pvOpacity;
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&pv.on&&!pickMode) closePano(); });
 
+// ---------- georeferenced projects (also reachable by URL: ?p=mokpo, or ?model=&lat=&lon=&head=) ----------
+// Models here are already in metres, Y-up, origin = footprint centre at ground, +X east, -Z north.
+const PROJECTS={
+  mokpo:{name:'목포 리모델링 아카이브 (2025)',model:'../assets/models/mokpo-archive.glb',lat:34.784436,lon:126.382613,head:0,cw:46,cd:31,
+    note:'모델 속 도시 도로망을 OSM 도로와 맞춰서 놓았어요 (오차 1–2 m).'}
+};
+for(const [k,v] of Object.entries(PROJECTS)){ const o=document.createElement('option'); o.value=k; o.textContent=v.name; $('proj').appendChild(o); }
+async function openProject(pr){
+  site.isDemo=false; site.geo=pr; $('unit').value=String(pr.unit||1); $('axis').value=pr.axis||'Y'; $('center').checked=false;
+  site.heading=+pr.head||0; $('head').value=site.heading; $('headV').textContent=site.heading+'°';
+  if(pr.cw){ $('cw').value=pr.cw; $('cwV').textContent=pr.cw+' m'; } if(pr.cd){ $('cd').value=pr.cd; $('cdV').textContent=pr.cd+' m'; }
+  flyTo(pr.lon,pr.lat); await groundHeight();
+  site.url=new URL(pr.model,location.href).href; await loadModel(site.url,false);
+  if(pr.note) status(pr.note,7000);
+  if(pr.ctx!==false) loadContext();
+}
+$('projGo').onclick=()=>{ const k=$('proj').value; if(PROJECTS[k]) openProject(PROJECTS[k]); };
+
 // start
-flyTo(site.lon,site.lat);
+const qs=new URLSearchParams(location.search);
+const fromUrl = PROJECTS[qs.get('p')] || (qs.get('model') && qs.get('lat') && qs.get('lon') ? {model:qs.get('model'),lat:+qs.get('lat'),lon:+qs.get('lon'),head:+qs.get('head')||0,unit:+qs.get('unit')||1,axis:qs.get('axis')||'Y',cw:+qs.get('cw')||0,cd:+qs.get('cd')||0} : null);
+if(fromUrl){ if(qs.get('p')) $('proj').value=qs.get('p'); openProject(fromUrl); } else flyTo(site.lon,site.lat);
 window.__sv={viewer,site,loadContext,osmData:()=>osmData,pv}; // for debugging in the console
 }
 </script>
