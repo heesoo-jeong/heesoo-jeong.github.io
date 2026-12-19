@@ -220,30 +220,44 @@ function texSet(key, make) { return T[key] || (T[key] = make()); }
 // foam board face: smooth coated paper, faint orange peel, handling smudges
 const foamFace = () => texSet('foamFace', () => {
   const r = rnd(3);
-  const col = canvas((x, n) => { x.fillStyle = '#f6f6f3'; x.fillRect(0, 0, n, n); blotches(x, n, r, 'rgba(150,140,120,A)', 14, .07); grain(x, n, 5, r); });
+  const col = canvas((x, n) => {
+    x.fillStyle = '#f6f6f3'; x.fillRect(0, 0, n, n); blotches(x, n, r, 'rgba(150,140,120,A)', 14, .07);
+    for (let i = 0; i < 3; i++) {   // faint leftover pencil setting-out lines
+      x.strokeStyle = 'rgba(90,90,95,.16)'; x.lineWidth = .7; x.beginPath(); const y = r() * n, vert = r() < .5;
+      if (vert) { x.moveTo(y, 0); x.lineTo(y + (r() - .5) * 3, n); } else { x.moveTo(0, y); x.lineTo(n, y + (r() - .5) * 3); } x.stroke();
+    }
+    grain(x, n, 5, r);
+  });
   const h = canvas((x, n) => { x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); grain(x, n, 40, r); x.filter = 'blur(1.2px)'; x.drawImage(x.canvas, 0, 0); });
   return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 1.2)) };
 });
 // foam board cut edge (u along the cut, v across the thickness): paper skins top and bottom, polystyrene cells between
 const foamEdge = (dark) => texSet('foamEdge' + (dark ? 'D' : ''), () => {
-  const r = rnd(5), skin = 0.08;
-  const base = dark ? '#262626' : '#fbfbf8', cell = dark ? '#3a3a3a' : '#e4e7e8';
-  const col = canvas((x, n) => {
+  // v spans the board thickness (~3 mm), so polystyrene cells (~0.2 mm) are big here
+  const r = rnd(5), skin = 0.07, n = TS;
+  const cells = [];
+  for (let i = 0; i < 1400; i++) cells.push({ x: r() * n, y: skin * n + 4 + r() * (n * (1 - 2 * skin) - 8), rad: 5 + Math.pow(r(), 2) * 18 });
+  const base = dark ? '#2a2a2a' : '#f7f8f7';
+  const col = canvas((x) => {
     x.fillStyle = base; x.fillRect(0, 0, n, n);
-    for (let i = 0; i < 2600; i++) { x.fillStyle = cell; x.globalAlpha = .25 + r() * .5; x.beginPath(); x.arc(r() * n, skin * n + r() * n * (1 - 2 * skin), .8 + r() * 2.6, 0, 6.28); x.fill(); }
-    x.globalAlpha = 1;
-    x.fillStyle = dark ? '#101010' : '#f2f1ec'; x.fillRect(0, 0, n, skin * n); x.fillRect(0, n * (1 - skin), n, skin * n);
-    x.fillStyle = dark ? 'rgba(0,0,0,.6)' : 'rgba(205,190,150,.55)'; x.fillRect(0, skin * n, n, 2); x.fillRect(0, n * (1 - skin) - 2, n, 2);   // glue line
-    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(0,0,0,${.02 + r() * .05})`; x.fillRect(r() * n, 0, 1 + r() * 3, n); }   // blade drag
+    for (const c of cells) {          // bead outlines read as a faint honeycomb
+      x.strokeStyle = dark ? 'rgba(0,0,0,.5)' : 'rgba(160,170,175,.35)'; x.lineWidth = 1 + r();
+      x.beginPath(); x.arc(c.x, c.y, c.rad, 0, 6.28); x.stroke();
+      x.fillStyle = dark ? 'rgba(70,70,70,.25)' : `rgba(255,255,255,${.3 + r() * .5})`; x.beginPath(); x.arc(c.x - c.rad * .2, c.y - c.rad * .2, c.rad * .5, 0, 6.28); x.fill();
+    }
+    x.fillStyle = dark ? '#111' : '#f1efe8'; x.fillRect(0, 0, n, skin * n); x.fillRect(0, n * (1 - skin), n, skin * n);
+    x.fillStyle = dark ? 'rgba(0,0,0,.7)' : 'rgba(200,180,130,.6)'; x.fillRect(0, skin * n, n, 3); x.fillRect(0, n * (1 - skin) - 3, n, 3);   // glue line
+    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(0,0,0,${.02 + r() * .05})`; x.fillRect(r() * n, 0, 1 + r() * 4, n); }   // blade drag
+    for (let i = 0; i < 25; i++) { x.fillStyle = dark ? 'rgba(90,90,90,.5)' : 'rgba(120,120,120,.25)'; x.beginPath(); x.arc(r() * n, skin * n + r() * n * (1 - 2 * skin), 2 + r() * 8, 0, 6.28); x.fill(); }   // torn-out beads
     grain(x, n, 8, r);
   });
-  const h = canvas((x, n) => {
-    x.fillStyle = '#909090'; x.fillRect(0, 0, n, n);
-    for (let i = 0; i < 3200; i++) { const g = 90 + r() * 120 | 0; x.fillStyle = `rgb(${g},${g},${g})`; x.beginPath(); x.arc(r() * n, skin * n + r() * n * (1 - 2 * skin), 1 + r() * 3, 0, 6.28); x.fill(); }
-    for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(0,0,0,${r() * .25})`; x.fillRect(r() * n, 0, 1 + r() * 2, n); }
-    x.fillStyle = '#c0c0c0'; x.fillRect(0, 0, n, skin * n); x.fillRect(0, n * (1 - skin), n, skin * n);
+  const h = canvas((x) => {
+    x.fillStyle = '#707070'; x.fillRect(0, 0, n, n);
+    for (const c of cells) { const g = x.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.rad); g.addColorStop(0, '#c8c8c8'); g.addColorStop(.85, '#909090'); g.addColorStop(1, '#505050'); x.fillStyle = g; x.beginPath(); x.arc(c.x, c.y, c.rad, 0, 6.28); x.fill(); }
+    for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(0,0,0,${r() * .3})`; x.fillRect(r() * n, 0, 1 + r() * 3, n); }
+    x.fillStyle = '#b0b0b0'; x.fillRect(0, 0, n, skin * n); x.fillRect(0, n * (1 - skin), n, skin * n);
   });
-  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 3)) };
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 2.5)) };
 });
 // basswood sheet: straight grain, pores and raised fibres
 const woodFace = (c1, c2, seed) => texSet('wood' + c1, () => {
@@ -314,8 +328,8 @@ const paperEdge = (c1, c2) => texSet('paperEdge' + c1, () => {
 const TILE = 0.04;   // texture repeat on faces = 4 cm of model
 const mat = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: .9, metalness: 0 }, o));
 const tset = (s, o = {}) => Object.assign({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(.6, .6) }, o);
-const glueMat = () => mat({ color: 0xf4efdf, roughness: .22, clearcoat: .6, clearcoatRoughness: .3 });
-const dustMats = () => ({ dustA: mat({ color: 0x9a968e, roughness: 1 }), dustB: mat({ color: 0x4b4843, roughness: 1 }) });
+const glueMat = () => mat({ color: 0xeadfb8, roughness: .18, clearcoat: 1, clearcoatRoughness: .12 });   // dried PVA: faintly yellow, shiny
+const dustMats = () => ({ dustA: mat({ color: 0xb4b0a8, roughness: 1 }), dustB: mat({ color: 0x7d7870, roughness: 1 }) });
 
 // roles: main (light walls), mid (grey), accent (brick/red), dark (black), glass, base (board), ctx (context masses)
 // each role also has '<role>E' = its cut-edge material. thick = sheet thickness in real metres (÷200 for the model)
@@ -412,10 +426,10 @@ function build() {
   for (const s of src) {
     const isGlass = s.role === 'glass', isBase = s.role === 'base';
     const r = boardify(s.geo, {
-      thick: isGlass ? 0 : isBase ? 2.4 : P.thick,
+      thick: isGlass ? 0 : P.thick, fixedThick: isBase ? 2.4 : 0,
       jitter: craft && !isGlass && !isBase ? P.jitter : 0, shift: P.shift, lift: P.lift,
       glue: craft && !isGlass && !isBase && s.role !== 'dark' ? 0.07 : 0,
-      tile: TILE / SCALE, edgeTile: isBase ? 2.4 : P.thick * 4, seed: seed++ * 97, bvh: isBase ? null : bvh,
+      tile: TILE / SCALE, edgeTile: isBase ? 2.4 : P.thick * 1.5, seed: seed++ * 97, bvh: isBase ? null : bvh,
     });
     const k = (s.ctx ? 'c:' : 'm:') + s.role, b = buckets[k] || (buckets[k] = { role: s.role, ctx: s.ctx, face: [], edge: [], glue: [] });
     b.face.push(r.face); b.edge.push(r.edge); b.glue.push(r.glue);
@@ -461,7 +475,7 @@ async function loadModel(url, opts = {}) {
   board = { w: rawSize.x + 36, d: rawSize.z + 36 };   // ~18 m margin around the building
   boardSize = Math.max(board.w, board.d) * SCALE;
   // base board: 2.4 m real = 12 mm thick at 1:200
-  const bg = new THREE.BoxGeometry(board.w, 2.4, board.d).translate(0, -1.2, 0).toNonIndexed();
+  const bg = new THREE.PlaneGeometry(board.w, board.d).rotateX(-Math.PI / 2).toNonIndexed();   // top only: boardify gives it 12 mm of edge
   src.push({ geo: posOnly(bg.attributes.position.array), role: 'base' });
   if (opts.ctx) await loadContext(opts.ctx);
   setStatus('모형 만드는 중…'); await new Promise(r => setTimeout(r, 30));

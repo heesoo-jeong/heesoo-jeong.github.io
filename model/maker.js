@@ -83,9 +83,11 @@ export function boardify(geo, o) {
   const q = new THREE.Quaternion(), ray = new THREE.Ray(), m = new THREE.Matrix4();
   const tmp = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
+  // pass 1: per-sheet frame, size and thickness
+  const R = [], regionOf = new Int32Array(nT).fill(-1);
   for (const tris of regions.values()) {
+    const id = R.length; for (const t of tris) regionOf[t] = id;
     const n = TN[tris[0]].clone();
-    // in-plane frame; texture grain runs along the sheet's longer side
     const a1 = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0).cross(n).normalize() : new THREE.Vector3(1, 0, 0).addScaledVector(n, -n.x).normalize();
     const a2 = new THREE.Vector3().crossVectors(n, a1);
     let min1 = Infinity, max1 = -Infinity, min2 = Infinity, max2 = -Infinity, minY = Infinity, area = 0, big = tris[0], bigA = 0;
@@ -101,20 +103,43 @@ export function boardify(geo, o) {
     }
     cen.divideScalar(area * 3 || 1);
     const e1 = max1 - min1, e2 = max2 - min2;
-    const gAxis = e1 > e2 ? a1 : a2, uAxis = e1 > e2 ? a2 : a1;
-
-    // thickness: preset sheet, but never more than ~half of what is behind the face
-    let th = Math.min(o.thick, Math.min(e1, e2) * 0.45);
-    if (o.bvh && th > 0.02) {
-      const bt = big, c3 = _v.copy(V[vid[bt * 3]]).add(V[vid[bt * 3 + 1]]).add(V[vid[bt * 3 + 2]]).divideScalar(3);
+    let th = o.fixedThick || Math.min(o.thick, Math.min(e1, e2) * 0.45);
+    if (o.bvh && th > 0.02 && !o.fixedThick) {   // never thicker than ~half of what is behind the face
+      const c3 = _v.copy(V[vid[big * 3]]).add(V[vid[big * 3 + 1]]).add(V[vid[big * 3 + 2]]).divideScalar(3);
       ray.origin.copy(c3).addScaledVector(n, -0.004); ray.direction.copy(n).negate();
       const hit = o.bvh.raycastFirst(ray, THREE.DoubleSide);
       if (hit && hit.distance > 0.001) th = Math.min(th, hit.distance * 0.45);
     }
-    const sides = th > 0.025;
+    R.push({ tris, n, a1, a2, e1, e2, cen, minY, th, sides: th > 0.025, disp: new Map() });
+  }
+
+  // pass 2: butt joints. At a convex ~90° corner one sheet runs over the other's edge (tops over walls,
+  // walls alternate), so the other is cut back by that sheet's thickness and the cut edge shows on the face.
+  for (const [k, tl] of edges) {
+    if (tl.length < 2) continue;
+    const ia = Math.floor(k / 4194304), ib = k % 4194304;
+    const rs = [...new Set(tl.map(t => regionOf[t]).filter(x => x >= 0))];
+    if (rs.length !== 2) continue;
+    const [A, B] = rs.map(i => R[i]);
+    if (Math.abs(A.n.dot(B.n)) > 0.25) continue;
+    const mid = _v.copy(V[ia]).add(V[ib]).multiplyScalar(0.5);
+    if (_w.subVectors(B.cen, mid).dot(A.n) > -1e-4 || _w.subVectors(A.cen, mid).dot(B.n) > -1e-4) continue;   // concave corner
+    let W = A, L = B;
+    const hA = Math.abs(A.n.y) > 0.7, hB = Math.abs(B.n.y) > 0.7;
+    if (hB && !hA) { W = B; L = A; } else if (hA === hB && ((rs[0] * 2654435761 + rs[1]) >>> 0) % 2) { W = B; L = A; }
+    if (!W.sides || !L.sides) continue;
+    const d = W.n.clone().multiplyScalar(-W.th);
+    for (const v of [ia, ib]) { const c = L.disp.get(v); if (c) { if (c.dot(d) < 1e-6) c.add(d); } else L.disp.set(v, d.clone()); }
+  }
+
+  // pass 3: emit
+  for (const reg of R) {
+    const { tris, n, a1, a2, e1, e2, cen, minY, th, sides } = reg;
+    const gAxis = e1 > e2 ? a1 : a2, uAxis = e1 > e2 ? a2 : a1;
+    const P0 = i => { const d = reg.disp.get(i); return d ? V[i].clone().add(d) : V[i]; };
 
     // hand-made imperfection: small tilt about an in-plane axis + a nudge; a few sheets visibly lifted
-    m.identity();
+    m.identity(); q.identity();
     if (o.jitter) {
       const lifted = r() < o.lift;
       const ang = r.gauss() * o.jitter * (lifted ? 3.5 : 1) * Math.min(1, 6 / Math.max(1, Math.max(e1, e2)));   // big sheets bend less
@@ -126,31 +151,29 @@ export function boardify(geo, o) {
       m.makeTranslation(-cen.x, -cen.y, -cen.z).premultiply(new THREE.Matrix4().makeRotationFromQuaternion(q))
         .premultiply(new THREE.Matrix4().makeTranslation(cen.x + nudge.x, cen.y + nudge.y, cen.z + nudge.z));
     }
-    const nn = n.clone().applyQuaternion(o.jitter ? q : new THREE.Quaternion());
+    const nn = n.clone().applyQuaternion(q);
     const ou = r() * 10, ov = r() * 10;
     const uvOf = p => [(p.dot(uAxis)) / o.tile + ou, (p.dot(gAxis)) / o.tile + ov];
     const X = p => p.clone().applyMatrix4(m);
 
-    // front face
     for (const t of tris) {
-      const A = V[vid[t * 3]], B = V[vid[t * 3 + 1]], C = V[vid[t * 3 + 2]];
+      const A = P0(vid[t * 3]), B = P0(vid[t * 3 + 1]), C = P0(vid[t * 3 + 2]);
       const a = X(A), b = X(B), c = X(C);
       face.tri(a, b, c, nn, uvOf(A), uvOf(B), uvOf(C));
       if (nn.y > 0.85) up.push({ a, b, c, area: _v.subVectors(b, a).cross(_w.subVectors(c, a)).length() / 2 });
     }
     if (!sides && !o.glue) continue;
 
-    // boundary = edges used once inside this sheet; they become the cut edges
     const cnt = new Map();
     for (const t of tris) for (let e = 0; e < 3; e++) {
-      const a = vid[t * 3 + e], b = vid[t * 3 + (e + 1) % 3], k = ekey(a, b);
+      const k = ekey(vid[t * 3 + e], vid[t * 3 + (e + 1) % 3]);
       cnt.set(k, (cnt.get(k) || 0) + 1);
     }
     const back = nn.clone().multiplyScalar(-th);
     for (const t of tris) for (let e = 0; e < 3; e++) {
       const ia = vid[t * 3 + e], ib = vid[t * 3 + (e + 1) % 3];
       if (cnt.get(ekey(ia, ib)) !== 1) continue;
-      const A = V[ia], B = V[ib], len = A.distanceTo(B);
+      const A = P0(ia), B = P0(ib), len = A.distanceTo(B);
       if (len < 1e-4) continue;
       const a = X(A), b = X(B);
       if (sides) {
