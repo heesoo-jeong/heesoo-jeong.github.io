@@ -125,7 +125,7 @@ const SCALE = 1 / 200;                    // 1:200 model, so the camera's optics
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: TEST });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 0.9;
+renderer.toneMappingExposure = 0.75;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // VSM left dark blotches on the massing
 $('app').appendChild(renderer.domElement);
@@ -152,7 +152,7 @@ const studio = new THREE.Group(); scene.add(studio);
 }
 
 // key light = a big softbox. The path tracer uses the area light, the raster preview a soft-shadowed sun in the same spot
-const soft = new THREE.RectAreaLight(0xffffff, 22, 0.8, 0.8);
+const soft = new THREE.RectAreaLight(0xffffff, 17, 0.8, 0.8);
 const sun = new THREE.DirectionalLight(0xffffff, 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.0015;
 sun.visible = false;
@@ -496,8 +496,9 @@ async function loadContext(url) {
 
 // ---------- path tracer ----------
 const pathTracer = new WebGLPathTracer(renderer);
-pathTracer.bounces = 4;
-pathTracer.transmissiveBounces = 12;   // thin double-sided panes: too few and glass turns to black specks
+pathTracer.bounces = 3;
+pathTracer.transmissiveBounces = 5;   // glass-heavy views get very slow above this on weak GPUs
+pathTracer.textureSize.set(512, 512);   // all procedural maps are 512²
 pathTracer.filterGlossyFactor = .5;
 pathTracer.minSamples = 32;          // keep the clean preview until the path-traced image is past its grainy start
 pathTracer.renderDelay = 250;
@@ -587,7 +588,7 @@ document.querySelectorAll('#views button').forEach(b => b.onclick = () => setVie
 $('fstop').oninput = updateFocus;
 const relight = () => { placeLights(); if (ptReady) { pathTracer.updateLights(); kick(); } };
 $('lightdir').oninput = relight; $('lighth').oninput = relight;
-$('expo').oninput = () => { renderer.toneMappingExposure = 0.9 * Math.pow(2, +$('expo').value / 100 * 1.5); $('expov').value = (+$('expo').value / 100 * 1.5).toFixed(1); if (ptReady) pathTracer.reset(); };
+$('expo').oninput = () => { renderer.toneMappingExposure = 0.75 * Math.pow(2, +$('expo').value / 100 * 1.5); $('expov').value = (+$('expo').value / 100 * 1.5).toFixed(1); if (ptReady) pathTracer.reset(); };
 $('ctx').onchange = async () => { ctxGroup.visible = $('ctx').checked; if (ptReady) await rebuildPT(); };
 document.querySelectorAll('#qual button').forEach(b => b.onclick = () => { quality = +b.dataset.q; applyQuality(); pathTracer.reset(); });
 $('pt').onchange = () => { pathTracer.enablePathTracing = $('pt').checked; kick(); };
@@ -660,12 +661,16 @@ function frame(t) {
   await loadModel('../assets/models/mokpo-archive.glb', { ctx: '../assets/models/mokpo-context.glb' });
   placeLights();
   setView(VIEWS[Q.get('v')] ? Q.get('v') : 'bird');
+  if (Q.has('cam')) {   // ?cam=x,y,z,tx,ty,tz in real metres, for repeatable shots
+    const c = Q.get('cam').split(',').map(Number).map(v => v * SCALE);
+    camera.position.set(c[0], c[1], c[2]); controls.target.set(c[3], c[4], c[5]); focusPoint.set(c[3], c[4], c[5]); controls.update(); updateFocus();
+  }
   if (Q.has('f')) { $('fstop').value = Q.get('f'); updateFocus(); }
   $('expov').value = '0.0';
   await rebuildPT();
   window.PT = pathTracer; window.S = { scene, camera, soft, fill, sun, sky, renderer, controls, M: () => M, applyPreset, setView, kick };   // console tinkering
   if (TEST) {
-    pathTracer.renderDelay = 0; pathTracer.fadeDuration = 0; pathTracer.tiles.set(1, 1);
+    pathTracer.renderDelay = 0; pathTracer.fadeDuration = 0; pathTracer.minSamples = 0; pathTracer.tiles.set(1, 1);
     // let a harness step samples deterministically: window.step(n) renders n samples
     window.step = n => { for (let i = 0; i < n; i++) { controls.update(); pathTracer.renderSample(); } return pathTracer.samples; };
     window.raster = () => { pathTracer.rasterizeSceneCallback(scene, camera); };
