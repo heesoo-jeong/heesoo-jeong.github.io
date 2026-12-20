@@ -40,7 +40,7 @@ if(s.t==='embed')return `<iframe class="plate" src="${esc(s.src)}" title="${esc(
 const rows=(s.rows||[]).map(r=>`<div class="tp-row"><span>${esc(r[0])}</span><p>${esc(r[1])}</p></div>`).join('');
 const body=(s.body||[]).map(b=>`<p>${esc(b)}</p>`).join('');
 return `<div class="plate text-plate">${s.kicker?`<p class="tp-kicker">${esc(s.kicker)}</p>`:''}<h2>${esc(s.title)}</h2>${s.sub?`<p class="tp-sub">${esc(s.sub)}</p>`:''}${rows?`<div class="tp-rows">${rows}</div>`:''}${body?`<div class="tp-body">${body}</div>`:''}</div>`}
-const pdfPages={moly:[4,13],archive:[14,18],library:[19,23],cat:[24,28],structure:[29,30],pavilion:[31,31],concrete:[32,33]};
+const pdfPages={moly:[3,11],archive:[12,15],library:[16,19],cat:[20,23],structure:[24,25],pavilion:[26,26],concrete:[27,27,33]};
 const heroImg={structure:'assets/structure.webp'};
 function sliderData(p){const d=projectSlides[p.id],name=d?d.name:p.title,list=[];
 const mob=matchMedia('(max-width: 800px)').matches;
@@ -50,7 +50,7 @@ const Ts=d?d.slides.filter(x=>x.t==='text'):[];
 if(Ts.length){const paras=[],rows=[],cred=[];const f=Ts[0];if(f.sub)paras.push(f.sub+'.');(f.rows||[]).forEach(r=>{if(/^(why|how|what)$/i.test(r[0]))paras.push(r[1]);else rows.push(r)});Ts.forEach(t=>(t.body||[]).forEach(b=>paras.push(b)));
 if(f.kicker)cred.push(['Project',f.kicker,0]);if(p.type)cred.push(['Type',p.type,1]);rows.forEach((r,i)=>cred.push([r[0],r[1],2+i]));list.push({t:'text',id:p.id,paras,cred})}
 if(p.id==='housing'){for(let n=2;n<=8;n++)list.push({t:'page',src:`assets/pf/gil-${String(n).padStart(2,'0')}.webp`})}
-else if(pdfPages[p.id]){const[a,b]=pdfPages[p.id];for(let n=a;n<=b;n++)list.push({t:'page',src:`assets/pf/pf-${String(n).padStart(2,'0')}.webp`})}
+else if(pdfPages[p.id]){const[a,b,...x]=pdfPages[p.id];for(const n of [...Array(b-a+1).keys()].map(k=>a+k).concat(x))list.push({t:'page',src:`assets/pf/pf-${String(n).padStart(2,'0')}.webp`})}
 else if(d)d.slides.filter(x=>x.t==='img').forEach(x=>list.push({t:'page',src:x.src}));
 return{name,list}}
 let textLang='en';
