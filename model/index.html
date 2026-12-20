@@ -10,7 +10,7 @@
 <style>
 :root{--paper:#efece5;--ink:#1d1d1b;--muted:#77746d;--line:#d6d1c6;--panel:rgba(250,248,243,.9);--chip:#e6e1d6;--accent:#c9a978;--shadow:0 10px 30px rgba(40,35,25,.14),0 0 0 1px rgba(40,35,25,.07)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#d9d6d0;color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d0d0d;color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 canvas{display:block;touch-action:none;width:100%;height:100%}
 #app{position:fixed;inset:0}
 button,select,input{font:inherit;color:inherit}
@@ -110,7 +110,7 @@ import { GLTFLoader } from './lib/addons/loaders/GLTFLoader.js';
 import { WebGLPathTracer, PhysicalCamera, GradientEquirectTexture, DenoiseMaterial } from './lib/three-gpu-pathtracer.js';
 import { FullScreenQuad } from './lib/addons/postprocessing/Pass.js';
 import { dust } from './maker.js';
-import { Out, rng, solid, panelSheets, emitSheet, emitScores, emitTape, cityModel, pointInTri2, paperTree } from './craft.js';
+import { Out, rng, solid, panelSheets, emitSheet, emitScores, emitTape, cityModel, pointInTri2, paperTree, paperCladding } from './craft.js';
 import { mergeGeometries } from './lib/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
@@ -130,9 +130,9 @@ $('app').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const sky = new GradientEquirectTexture(512);
-sky.topColor.set(0xf3f3f1); sky.bottomColor.set(0x6d6d6b); sky.exponent = 1.2; sky.update();
+sky.topColor.set(0x2a2a2a); sky.bottomColor.set(0x050505); sky.exponent = 1.2; sky.update();   // dark studio
 scene.background = sky; scene.environment = sky;
-scene.environmentIntensity = 0.22; scene.backgroundIntensity = 0.7;
+scene.environmentIntensity = 0.12; scene.backgroundIntensity = 0.25;
 
 const camera = new PhysicalCamera(32, 1, 0.005, 50);
 camera.apertureBlades = 6;
@@ -145,16 +145,16 @@ controls.maxPolarAngle = Math.PI * 0.495;
 const studio = new THREE.Group(); scene.add(studio);
 {
   const g = new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2);
-  const m = new THREE.MeshStandardMaterial({ color: 0xc4c3c0, roughness: 0.95 });
+  const m = new THREE.MeshStandardMaterial({ color: 0x0d0d0d, roughness: 1 });   // black cloth
   const floor = new THREE.Mesh(g, m); floor.position.y = -0.02; floor.receiveShadow = true; studio.add(floor);
 }
 
 // key light = a big softbox. The path tracer uses the area light, the raster preview a soft-shadowed sun in the same spot
-const soft = new THREE.RectAreaLight(0xffffff, 17, 0.8, 0.8);
-const sun = new THREE.DirectionalLight(0xffffff, 2.6);
+const soft = new THREE.RectAreaLight(0xffffff, 60, 0.35, 0.35);   // one small softbox, from one side
+const sun = new THREE.DirectionalLight(0xffffff, 4.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.0015;
 sun.visible = false;
-const fill = new THREE.RectAreaLight(0xeef2ff, 1.2, 1.4, 1.0);
+const fill = new THREE.RectAreaLight(0xffffff, 0.25, 1.4, 1.0);
 scene.add(soft, sun, sun.target, fill);
 function placeLights() {
   const az = THREE.MathUtils.degToRad(+$('lightdir').value), el = THREE.MathUtils.degToRad(+$('lighth').value);
@@ -392,9 +392,9 @@ const tset = (s, o = {}) => Object.assign({ map: s.map, normalMap: s.normalMap, 
 
 // what each material is made of, as it would be on a real model table
 function makeMaterials() {
-  const white = kentFace('#f3f1ec', '#d8d3c8', 31), black = kentFace('#2c2b29', '#45423e', 23), grey = kentFace('#c9c6bf', '#a39e94', 29);
+  const white = kentFace('#f2f2f0', '#d6d6d2', 31), black = kentFace('#2c2b29', '#45423e', 23), grey = kentFace('#c9c6bf', '#a39e94', 29);
   const kraft = paperFace('#b59673', '#7c6446', 13), road = paperFace('#8c8a86', '#6a6864', 37);
-  const bass = woodFace('#ead6ae', '#bf9b67', 7), fl = fluteTex(), tp = tapeTex(), fo = foamFace();
+  const card = kentFace('#ede8da', '#d5cdb8', 61), fl = fluteTex(), tp = tapeTex(), fo = foamFace();
   return {
     paperW: mat(tset(white, { roughness: .88, sheen: .2, sheenRoughness: .9 })),
     paperWE: mat(tset(paperEdge('#ece9e2', '#c9c3b6'))),
@@ -410,15 +410,18 @@ function makeMaterials() {
     acrylicE: mat({ color: 0xcfe9dc, transmission: .5, roughness: .25, ior: 1.49, thickness: .002 }),
     poly: mat(tset(fl, { color: 0xffffff, transmission: .6, roughness: .62, ior: 1.4, thickness: .0015, normalScale: new THREE.Vector2(.8, .8) })),
     polyE: mat({ color: 0xe8ebe8, transmission: .5, roughness: .5, ior: 1.4, thickness: .002 }),
-    tape: mat(tset(tp, { roughness: .75, sheen: .3, sheenRoughness: .6 })),
+    tape: mat(tset(tp, { color: 0xf4f2ee, roughness: .8 })),
     road: mat(tset(road, { roughness: .95 })),
     roadE: mat({ color: 0x7c7a76, roughness: .95 }),
-    plate: mat(tset(bass, { roughness: .75 })),
-    plateE: mat(tset(woodEdge(), { roughness: .9 })),
-    board: mat(tset(plyEdge(), { roughness: .85 })),
+    plate: mat(tset(card, { roughness: .92 })),                      // ivory card paper for the city blocks
+    plateE: mat(tset(paperEdge('#e4dfd0', '#c8c0aa'), { roughness: .95 })),
+    board: mat({ color: 0x2a2a2a, roughness: .7 }),                  // black-painted MDF base
     ctx: mat(tset(white, { roughness: .9 })),
-    tree: mat(tset(kentFace('#cfe0ad', '#b4c98f', 53), { roughness: .9 })),     // pale yellow-green model paper
-    treeE: mat({ color: 0xbdd099, roughness: .95 }),
+    tree0: mat(tset(kentFace('#cfe0ad', '#b4c98f', 53), { roughness: .9 })),     // pale yellow-green model papers
+    tree1: mat(tset(kentFace('#b9d1a2', '#9fba88', 57), { roughness: .9 })),
+    tree2: mat(tset(kentFace('#dfe8c4', '#c6d3a6', 59), { roughness: .9 })),
+    tree3: mat(tset(kentFace('#a9c49a', '#90ad82', 67), { roughness: .9 })),
+    treeE: mat({ color: 0xbdd099, roughness: .95 }), trunk: mat({ color: 0xe9e6de, roughness: .8 }),
     people: mat({ color: 0xefeee9, roughness: .42, clearcoat: .3, clearcoatRoughness: .5 }),   // unpainted styrene figures
     dustA: mat({ color: 0xb4b0a8, roughness: 1 }), dustB: mat({ color: 0x7d7870, roughness: 1 }),
   };
@@ -427,7 +430,7 @@ let M = makeMaterials();
 
 // Mokpo model: material name → how it gets built. Anything else falls back on its colour.
 const BUILD = {
-  '사용자 지정 (5)': { panel: 'paperB', score: 'scoreB', th: 0.2 },             // black cladding → one sheet per face, scored joints
+  '사용자 지정 (5)': { clad: 'paperB', score: 'scoreB' },             // black cladding → one sheet per face, scored joints
   '사용자 지정 (3)': { panel: 'poly', edge: 'polyE', tape: true, th: 0.3 },      // 3F polycarbonate → translucent corrugated sheet, taped joints
   '유리 (2)': { panel: 'acrylic', edge: 'acrylicE', tape: true, th: 0.25 },     // glazing → clear acrylic, masking-tape mullions
   '석고 (10)': { skip: true },                                                    // the CAD mullions: replaced by the tape
@@ -476,6 +479,11 @@ function build() {
     const b = s.build;
     if (b.skip) continue;
     if (b.solid) { const o = solid(s.pos, TT); O(b.solid).p.push(...o.p); O(b.solid).n.push(...o.n); O(b.solid).uv.push(...o.uv); continue; }
+    if (b.clad) {   // paper cladding: one sheet per outside plane, folded at the corners, joints scored
+      const c = paperCladding(s.pos, centre, TT), F = O(b.clad), S2 = O(b.score);
+      F.p.push(...c.face.p); F.n.push(...c.face.n); F.uv.push(...c.face.uv); S2.p.push(...c.score.p); S2.n.push(...c.score.n); S2.uv.push(...c.score.uv);
+      continue;
+    }
     const { sheets, rest } = panelSheets(s.pos, centre);
     for (const sh of sheets) {
       emitSheet(sh, b.th, O(b.panel), O(b.edge || b.panel + 'E'), TT);
@@ -499,7 +507,8 @@ function build() {
     addMesh(outGeo(city.plateEdge), M.plateE, world, 'plateE');
     addMesh(outGeo(city.masses), M.ctx, ctxGroup, 'ctx');
     // paper trees along the kerbs
-    const tr = new Out(), te = new Out(), R = rng(11), placed = [];
+    const tr = [new Out(), new Out(), new Out(), new Out()], te = new Out(), tk = new Out(), R = rng(11), placed = [];
+    const KINDS = ['round', 'cloud', 'conifer', 'poplar', 'stack', 'cloud', 'round'];
     const blocked = (x, z, pad) => Math.abs(x) < rawSize.x / 2 + pad && Math.abs(z) < rawSize.z / 2 + pad ||
       city.roofs.some(p => pointInTri2([x, z], p.pts) || pointInTri2([x + pad, z], p.pts) || pointInTri2([x - pad, z], p.pts) || pointInTri2([x, z + pad], p.pts) || pointInTri2([x, z - pad], p.pts));
     for (const { a, b } of city.kerbs) {
@@ -509,10 +518,11 @@ function build() {
         const x = a[0] + d[0] * t + inw[0] * 1.5, z = a[1] + d[1] * t + inw[1] * 1.5;
         if (Math.abs(x) > hw - 2 || Math.abs(z) > hd - 2 || blocked(x, z, 1.6) || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 4)) continue;
         placed.push([x, z]);
-        paperTree(tr, te, x, lift, z, { h: 6 + R() * 2.5, r: 1.7 + R() * .6, rot: R() * Math.PI, seed: placed.length * 7 + 3 });
+        const kind = KINDS[Math.floor(R() * KINDS.length)], big = .8 + R() * .5;
+        paperTree(tr[Math.floor(R() * 4)], te, x, lift, z, { kind, trunk: tk, h: (kind === 'poplar' ? 8 : kind === 'conifer' ? 7 : 6) * big, r: (kind === 'poplar' ? 1.6 : 2) * big, rot: R() * Math.PI, blades: R() < .35 ? 3 : 2, seed: placed.length * 7 + 3 });
       }
     }
-    addMesh(outGeo(tr), M.tree, treeGroup, 'tree'); addMesh(outGeo(te), M.treeE, treeGroup, 'treeE');
+    tr.forEach((o, i) => addMesh(outGeo(o), M['tree' + i], treeGroup, 'tree' + i)); addMesh(outGeo(tk), M.trunk, treeGroup, 'trunk'); addMesh(outGeo(te), M.treeE, treeGroup, 'treeE');
     for (let i = 0; i < city.plateTop.p.length; i += 9) {
       const p = city.plateTop.p, a = new THREE.Vector3(p[i], p[i + 1], p[i + 2]), b2 = new THREE.Vector3(p[i + 3], p[i + 4], p[i + 5]), c = new THREE.Vector3(p[i + 6], p[i + 7], p[i + 8]);
       upTris.push({ a, b: b2, c, area: new THREE.Vector3().crossVectors(b2.clone().sub(a), c.clone().sub(a)).length() / 2 });
@@ -622,7 +632,7 @@ function applyQuality() { renderer.setPixelRatio(quality * Math.min(devicePixelR
 pathTracer.rasterizeSceneCallback = (s, c) => {
   // no area lights in the rasterizer: a soft sun + stronger ambient roughly matches the path-traced exposure
   const ei = s.environmentIntensity;
-  soft.visible = fill.visible = false; sun.visible = true; s.environmentIntensity = ei * 3.2;
+  soft.visible = fill.visible = false; sun.visible = true; s.environmentIntensity = ei * 2.5;
   renderer.render(s, c);
   soft.visible = fill.visible = true; sun.visible = false; s.environmentIntensity = ei;
 };
