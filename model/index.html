@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>모형 사진처럼 보기 — Heesoo Jeong</title>
-<meta name="description" content="3D 모델을 폼보드·목재·종이로 만든 건축 모형을 스튜디오에서 찍은 사진처럼 브라우저에서 렌더링한다">
+<meta name="description" content="3D 모델을 실제로 손으로 만든 1:200 건축 모형처럼 — 종이 한 장에 칼등 줄눈, 아크릴과 마스킹테이프 창, 반투명 골판지, 나무 판과 회색 도로, 종이 나무와 모형 인물 — 브라우저에서 렌더링한다">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23efece5'/%3E%3Crect x='7' y='17' width='18' height='6' fill='%23c9a978'/%3E%3Crect x='10' y='9' width='8' height='8' fill='%23fff' stroke='%231d1d1b'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" crossorigin>
 <style>
@@ -75,12 +75,6 @@ body.clean .card{display:none!important}
 </div>
 <div id="hint" class="card">드래그로 돌리고, 멈추면 사진처럼 선명해져요 · 누르면 그 자리에 초점</div>
 <aside id="side" class="card">
-  <h2>재료</h2>
-  <div class="seg" id="mats">
-    <button data-m="foam" class="on"><i style="background:#f4f3ef"></i>폼보드</button>
-    <button data-m="wood"><i style="background:linear-gradient(90deg,#e6cc9c,#d9b884,#e8d0a3)"></i>목재</button>
-    <button data-m="paper"><i style="background:#b39a77"></i>종이</button>
-  </div>
   <h2>카메라</h2>
   <div class="seg txt" id="views">
     <button data-v="bird">조감</button>
@@ -93,7 +87,9 @@ body.clean .card{display:none!important}
   <div class="range-row"><label for="lighth">높이</label><input id="lighth" type="range" min="10" max="80" value="42"><output id="lighthv"></output></div>
   <div class="range-row"><label for="expo">밝기</label><input id="expo" type="range" min="-100" max="100" value="0"><output id="expov"></output></div>
   <h2>보기</h2>
-  <label class="check"><input type="checkbox" id="ctx" checked> 주변 건물 매스</label>
+  <label class="check"><input type="checkbox" id="ctx" checked> 주변 건물 (흰 종이 매스)</label>
+  <label class="check"><input type="checkbox" id="trees" checked> 종이 나무</label>
+  <label class="check"><input type="checkbox" id="people" checked> 사람 (1:200 모형 인물)</label>
   <label class="check"><input type="checkbox" id="pt" checked> 멈추면 패스트레이싱</label>
   <div class="seg txt" id="qual">
     <button data-q="0.5">빠르게</button>
@@ -113,7 +109,9 @@ import { OrbitControls } from './lib/addons/controls/OrbitControls.js';
 import { GLTFLoader } from './lib/addons/loaders/GLTFLoader.js';
 import { WebGLPathTracer, PhysicalCamera, GradientEquirectTexture, DenoiseMaterial } from './lib/three-gpu-pathtracer.js';
 import { FullScreenQuad } from './lib/addons/postprocessing/Pass.js';
-import { boardify, buildBVH, dust } from './maker.js';
+import { dust } from './maker.js';
+import { Out, rng, solid, panelSheets, emitSheet, emitScores, emitTape, cityModel, pointInTri2, paperTree } from './craft.js';
+import { mergeGeometries } from './lib/addons/utils/BufferGeometryUtils.js';
 
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -325,131 +323,243 @@ const paperEdge = (c1, c2) => texSet('paperEdge' + c1, () => {
   return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 3.2)) };
 });
 
-const TILE = 0.04;   // texture repeat on faces = 4 cm of model
-const mat = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: .9, metalness: 0 }, o));
+// smooth drawing paper (Kent): very fine fibres, faint cockle; c = base colour
+const kentFace = (c, fl, seed) => texSet('kent' + c, () => {
+  const r = rnd(seed);
+  const col = canvas((x, n) => {
+    x.fillStyle = c; x.fillRect(0, 0, n, n); blotches(x, n, r, 'rgba(80,70,55,A)', 10, .035);
+    fibresOn(x, n, r, fl, 1400, 5, .08); grain(x, n, 5, r);
+  });
+  const h = canvas((x, n) => {
+    x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); blotches(x, n, r, 'rgba(255,255,255,A)', 24, .18);
+    fibresOn(x, n, r, '#ffffff', 1600, 6, .35); fibresOn(x, n, r, '#000000', 900, 5, .3); grain(x, n, 22, r);
+  });
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 1.6)) };
+});
+// translucent corrugated plastic (PP 골판지): ribs inside the sheet every ~3.5 mm (12 per texture repeat)
+const fluteTex = () => texSet('flute', () => {
+  const r = rnd(41), N = 12;
+  const col = canvas((x, n) => {
+    x.fillStyle = '#e9ece9'; x.fillRect(0, 0, n, n);
+    for (let i = 0; i < N; i++) {
+      const cx = (i + .5) * n / N;
+      const g = x.createLinearGradient(cx - n / N / 2, 0, cx + n / N / 2, 0);
+      g.addColorStop(0, 'rgba(150,158,156,.55)'); g.addColorStop(.12, 'rgba(255,255,255,.0)'); g.addColorStop(.5, 'rgba(255,255,255,.35)'); g.addColorStop(.88, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(150,158,156,.55)');
+      x.fillStyle = g; x.fillRect(cx - n / N / 2, 0, n / N, n);
+    }
+    for (let i = 0; i < 30; i++) { x.fillStyle = `rgba(255,255,255,${r() * .08})`; x.fillRect(0, r() * n, n, 1 + r() * 6); }
+    grain(x, n, 4, r);
+  });
+  const h = canvas((x, n) => {
+    for (let i = 0; i < N; i++) {
+      const cx = (i + .5) * n / N, g = x.createLinearGradient(cx - n / N / 2, 0, cx + n / N / 2, 0);
+      g.addColorStop(0, '#303030'); g.addColorStop(.5, '#d0d0d0'); g.addColorStop(1, '#303030');
+      x.fillStyle = g; x.fillRect(cx - n / N / 2, 0, n / N, n);
+    }
+  });
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 1.4)) };
+});
+// thin masking tape: creped paper, a little shine
+const tapeTex = () => texSet('tape', () => {
+  const r = rnd(43);
+  const col = canvas((x, n) => {
+    x.fillStyle = '#ece2c6'; x.fillRect(0, 0, n, n);
+    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(150,130,90,${r() * .12})`; x.fillRect(0, r() * n, n, .6 + r() * 1.5); }   // crepe ridges across the tape
+    for (let i = 0; i < 6; i++) { x.fillStyle = `rgba(120,100,70,${.05 + r() * .08})`; x.fillRect(0, 0, n, 2); x.fillRect(0, n - 2, n, 2); }   // slightly darker torn edges
+    grain(x, n, 6, r);
+  });
+  const h = canvas((x, n) => { x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); for (let i = 0; i < 420; i++) { x.fillStyle = r() < .5 ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.25)'; x.fillRect(r() * n, 0, .8 + r() * 2, n); } grain(x, n, 20, r); });
+  const t = { map: texOf(col, true), normalMap: texOf(normalFrom(h, 1.8)) };
+  t.map.rotation = t.normalMap.rotation = Math.PI / 2; return t;
+});
+// plywood board edge: thin veneers stacked through the thickness (v)
+const plyEdge = () => texSet('ply', () => {
+  const r = rnd(47);
+  const col = canvas((x, n) => {
+    const L = 9;
+    for (let i = 0; i < L; i++) { x.fillStyle = i % 2 ? '#d7bb8b' : '#c9a774'; x.fillRect(0, i * n / L, n, n / L); x.fillStyle = 'rgba(90,60,30,.35)'; x.fillRect(0, i * n / L, n, 1.5); }
+    for (let i = 0; i < 400; i++) { x.fillStyle = `rgba(90,55,25,${r() * .25})`; x.fillRect(r() * n, r() * n, .6 + r() * 1.4, 2 + r() * 10); }
+    grain(x, n, 12, r);
+  });
+  const h = canvas((x, n) => { x.fillStyle = '#808080'; x.fillRect(0, 0, n, n); for (let i = 0; i < 9; i++) { x.fillStyle = '#404040'; x.fillRect(0, i * n / 9, n, 2); } grain(x, n, 40, r); });
+  return { map: texOf(col, true), normalMap: texOf(normalFrom(h, 2)) };
+});
+
+const TILE = 0.04;              // texture repeat on faces = 4 cm of model
+const TT = TILE / SCALE;        // … in real metres
+const mat = (o) => new THREE.MeshPhysicalMaterial(Object.assign({ roughness: .9, metalness: 0, side: THREE.DoubleSide }, o));
 const tset = (s, o = {}) => Object.assign({ map: s.map, normalMap: s.normalMap, normalScale: new THREE.Vector2(.6, .6) }, o);
-const glueMat = () => mat({ color: 0xeadfb8, roughness: .18, clearcoat: 1, clearcoatRoughness: .12 });   // dried PVA: faintly yellow, shiny
-const dustMats = () => ({ dustA: mat({ color: 0xb4b0a8, roughness: 1 }), dustB: mat({ color: 0x7d7870, roughness: 1 }) });
 
-// roles: main (light walls), mid (grey), accent (brick/red), dark (black), glass, base (board), ctx (context masses)
-// each role also has '<role>E' = its cut-edge material. thick = sheet thickness in real metres (÷200 for the model)
-const PRESETS = {
-  foam: () => {
-    const f = foamFace(), e = foamEdge(), ed = foamEdge(true);
-    return {
-      thick: 0.6, jitter: 0.0035, shift: 0.025, lift: 0.04,
-      main: mat(tset(f, { color: 0xffffff, roughness: .9, sheen: .25, sheenRoughness: .9 })),
-      mid: mat(tset(f, { color: 0xe6e6e3 })), accent: mat(tset(f, { color: 0xd8d5cf })),
-      dark: mat(tset(f, { color: 0x2e2e2e, roughness: .8 })),
-      glass: mat({ color: 0xffffff, transmission: 1, roughness: .08, thickness: .002, ior: 1.49 }),
-      base: mat(tset(f, { color: 0xf3f3f0 })), ctx: mat(tset(f, { color: 0xeeeeeb })),
-      mainE: mat(tset(e, { roughness: .95 })), midE: mat(tset(e, { color: 0xeeeeee })), accentE: mat(tset(e, { color: 0xe6e3dd })),
-      darkE: mat(tset(ed)), baseE: mat(tset(e)), ctxE: mat(tset(e)),
-      glue: glueMat(), ...dustMats(),
-    };
-  },
-  wood: () => {
-    const b1 = woodFace('#ead5ab', '#b38955', 7), b2 = woodFace('#dcc196', '#a67a45', 11), ch = woodFace('#b98560', '#7a4b2c', 5), wn = woodFace('#5d4434', '#2a1d16', 3);
-    const we = woodEdge(), mdf = paperFace('#a98a63', '#6d5233', 9), mdfE = paperEdge('#9a7b55', '#5d4529');
-    return {
-      thick: 0.3, jitter: 0.003, shift: 0.02, lift: 0.04,
-      main: mat(tset(b1, { roughness: .72 })), mid: mat(tset(b2, { roughness: .72 })), accent: mat(tset(ch, { roughness: .7 })), dark: mat(tset(wn, { roughness: .7 })),
-      glass: mat({ color: 0xffffff, transmission: 1, roughness: .04, thickness: .002, ior: 1.49 }),
-      base: mat(tset(mdf)), ctx: mat(tset(foamFace(), { color: 0xfbfaf6 })),
-      mainE: mat(tset(we)), midE: mat(tset(we, { color: 0xeadfcc })), accentE: mat(tset(we, { color: 0xb88a6a })), darkE: mat(tset(we, { color: 0x5a463a })),
-      baseE: mat(tset(mdfE)), ctxE: mat(tset(foamEdge())),
-      glue: glueMat(), ...dustMats(),
-    };
-  },
-  paper: () => {
-    const kr = paperFace('#bca07a', '#7c6446', 13), ch = paperFace('#9c9488', '#5f5a52', 17), k2 = paperFace('#a3825c', '#5e4630', 19), bl = paperFace('#36332f', '#1a1917', 23);
-    const gr = paperFace('#8e8a84', '#55524e', 29), wh = paperFace('#f1eee6', '#b9b2a3', 31);
-    return {
-      thick: 0.25, jitter: 0.005, shift: 0.025, lift: 0.07,
-      main: mat(tset(kr, { roughness: .95, sheen: .3, sheenRoughness: .8 })), mid: mat(tset(ch, { roughness: .95 })), accent: mat(tset(k2, { roughness: .95 })), dark: mat(tset(bl, { roughness: .95 })),
-      glass: mat({ color: 0xf7f4ec, transmission: .85, roughness: .6, thickness: .0005, ior: 1.3 }),
-      base: mat(tset(gr, { roughness: .95 })), ctx: mat(tset(wh, { roughness: .95 })),
-      mainE: mat(tset(paperEdge('#a88c66', '#5e4a33'))), midE: mat(tset(paperEdge('#8c857a', '#4d4943'))), accentE: mat(tset(paperEdge('#937352', '#4e3a27'))),
-      darkE: mat(tset(paperEdge('#2c2a27', '#121110'))), baseE: mat(tset(paperEdge('#7f7b75', '#46433f'))), ctxE: mat(tset(paperEdge('#e2ddd2', '#a59e90'))),
-      glue: glueMat(), ...dustMats(),
-    };
-  },
+// what each material is made of, as it would be on a real model table
+function makeMaterials() {
+  const white = kentFace('#f3f1ec', '#d8d3c8', 31), black = kentFace('#2c2b29', '#45423e', 23), grey = kentFace('#c9c6bf', '#a39e94', 29);
+  const kraft = paperFace('#b59673', '#7c6446', 13), road = paperFace('#8c8a86', '#6a6864', 37);
+  const bass = woodFace('#ead6ae', '#bf9b67', 7), fl = fluteTex(), tp = tapeTex(), fo = foamFace();
+  return {
+    paperW: mat(tset(white, { roughness: .88, sheen: .2, sheenRoughness: .9 })),
+    paperWE: mat(tset(paperEdge('#ece9e2', '#c9c3b6'))),
+    paperG: mat(tset(grey, { roughness: .9 })),
+    paperK: mat(tset(kraft, { roughness: .95 })),
+    paperB: mat(tset(black, { roughness: .8 })),
+    paperBE: mat(tset(paperEdge('#3a3835', '#1c1b19'))),
+    scoreW: mat({ color: 0xcfcbc2, roughness: .95 }),
+    scoreB: mat({ color: 0x3b3a37, roughness: .6 }),
+    formex: mat(tset(fo, { color: 0xffffff, roughness: .55, normalScale: new THREE.Vector2(.3, .3) })),
+    formexB: mat({ color: 0x1d1d1d, roughness: .5 }),
+    acrylic: mat({ color: 0xffffff, transmission: 1, roughness: .03, ior: 1.49, thickness: .0012 }),
+    acrylicE: mat({ color: 0xcfe9dc, transmission: .5, roughness: .25, ior: 1.49, thickness: .002 }),
+    poly: mat(tset(fl, { color: 0xffffff, transmission: .6, roughness: .62, ior: 1.4, thickness: .0015, normalScale: new THREE.Vector2(.8, .8) })),
+    polyE: mat({ color: 0xe8ebe8, transmission: .5, roughness: .5, ior: 1.4, thickness: .002 }),
+    tape: mat(tset(tp, { roughness: .75, sheen: .3, sheenRoughness: .6 })),
+    road: mat(tset(road, { roughness: .95 })),
+    roadE: mat({ color: 0x7c7a76, roughness: .95 }),
+    plate: mat(tset(bass, { roughness: .75 })),
+    plateE: mat(tset(woodEdge(), { roughness: .9 })),
+    board: mat(tset(plyEdge(), { roughness: .85 })),
+    ctx: mat(tset(white, { roughness: .9 })),
+    tree: mat(tset(kentFace('#f6f4ef', '#dcd7cc', 53), { roughness: .9 })),
+    treeE: mat({ color: 0xe9e6df, roughness: .95 }),
+    people: mat({ color: 0xefeee9, roughness: .42, clearcoat: .3, clearcoatRoughness: .5 }),   // unpainted styrene figures
+    dustA: mat({ color: 0xb4b0a8, roughness: 1 }), dustB: mat({ color: 0x7d7870, roughness: 1 }),
+  };
+}
+let M = makeMaterials();
+
+// Mokpo model: material name → how it gets built. Anything else falls back on its colour.
+const BUILD = {
+  '사용자 지정 (5)': { panel: 'paperB', score: 'scoreB', th: 0.2 },             // black cladding → one sheet per face, scored joints
+  '사용자 지정 (3)': { panel: 'poly', edge: 'polyE', tape: true, th: 0.3 },      // 3F polycarbonate → translucent corrugated sheet, taped joints
+  '유리 (2)': { panel: 'acrylic', edge: 'acrylicE', tape: true, th: 0.25 },     // glazing → clear acrylic, masking-tape mullions
+  '석고 (10)': { skip: true },                                                    // the CAD mullions: replaced by the tape
+  '석고 (12)': { solid: 'formex' }, '석고 (13)': { solid: 'formex' }, '': { solid: 'formex' },   // steel frame / columns → Formex sticks
+  '석고 (7)': { solid: 'formexB' },
+  '사용자 지정 (10)': { solid: 'paperK' }, '사용자 지정 (8)': { solid: 'paperG' },
 };
-let presetName = Q.get('m') in PRESETS ? Q.get('m') : 'foam';
-let M = PRESETS[presetName]();
-
-function roleOf(m) {
-  const name = (m.name || ''), c = m.color || new THREE.Color(1, 1, 1);
-  if (/유리|glass/i.test(name) || (m.transparent && m.opacity < .6) || m.transmission > .5) return 'glass';
-  const L = .2126 * c.r + .7152 * c.g + .0722 * c.b;
-  if (c.r - c.b > .15) return 'accent';
-  if (L < .2) return 'dark';
-  if (L < .65) return 'mid';
-  return 'main';
+function buildOf(m) {
+  const name = (m.name || '');
+  if (BUILD[name]) return BUILD[name];
+  const c = m.color || new THREE.Color(1, 1, 1), L = .2126 * c.r + .7152 * c.g + .0722 * c.b;
+  if (/유리|glass/i.test(name) || (m.transparent && m.opacity < .6) || m.transmission > .5) return { panel: 'acrylic', edge: 'acrylicE', tape: true, th: 0.25 };
+  if (L < .2) return { panel: 'paperB', score: 'scoreB', th: 0.2 };
+  if (L < .65) return { solid: 'paperG' };
+  return { panel: 'paperW', score: 'scoreW', th: 0.2 };
 }
 
 // ---------- model ----------
-// The source surfaces are kept (src); build() turns them into sheets for the current preset.
 const world = new THREE.Group(); world.scale.setScalar(SCALE); scene.add(world);
-const ctxGroup = new THREE.Group();
+const ctxGroup = new THREE.Group(), treeGroup = new THREE.Group(), peopleGroup = new THREE.Group();
 const parts = [];           // meshes, for raycasting
-let src = [];               // {geo, role, ctx}
+let src = [];               // {pos, build}
+let city = null, peopleGeos = [];
 let boardSize = .3, focusPoint = new THREE.Vector3(), modelBox = new THREE.Box3(), rawSize = new THREE.Vector3(), board = { w: 80, d: 60 };
-let bvh = null;
+const ROAD = 0.06, PLATE = 0.2;   // grey road paper 0.3 mm, basswood block plates 1 mm (real metres at 1:200)
 const loader = new GLTFLoader();
 
 function addMesh(geo, mat, parent, role) {
+  if (!geo || !geo.attributes.position.count) return null;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = mesh.receiveShadow = true; mesh.userData.role = role;
   parent.add(mesh); parts.push(mesh); return mesh;
 }
-function merge(list) {
-  list = list.filter(Boolean); if (!list.length) return null;
-  if (list.length === 1) return list[0];
-  const g = new THREE.BufferGeometry();
-  for (const a of ['position', 'normal', 'uv']) {
-    let n = 0; for (const l of list) n += l.attributes[a].array.length;
-    const arr = new Float32Array(n); let o = 0;
-    for (const l of list) { arr.set(l.attributes[a].array, o); o += l.attributes[a].array.length; }
-    g.setAttribute(a, new THREE.BufferAttribute(arr, a === 'uv' ? 2 : 3));
-  }
-  return g;
-}
+const outGeo = o => o && !o.empty ? o.geo() : null;
 
 function build() {
   for (const m of parts) m.geometry.dispose();
-  world.clear(); ctxGroup.clear(); parts.length = 0;
-  world.add(ctxGroup); ctxGroup.visible = $('ctx').checked;
-  const P = M, craft = !Q.has('plain');
-  const buckets = {}, up = { main: [], ctx: [] };
-  let seed = 1;
+  world.clear(); ctxGroup.clear(); treeGroup.clear(); peopleGroup.clear(); parts.length = 0;
+  world.add(ctxGroup, treeGroup, peopleGroup);
+  ctxGroup.visible = $('ctx').checked; treeGroup.visible = $('trees').checked; peopleGroup.visible = $('people').checked;
+  const lift = city ? ROAD + PLATE : 0;     // the building stands on its block plate
+  const bld = new THREE.Group(); bld.position.y = lift; world.add(bld);
+  const outs = {}, O = k => outs[k] || (outs[k] = new Out());
+  const centre = [0, rawSize.y / 2, 0];
   for (const s of src) {
-    const isGlass = s.role === 'glass', isBase = s.role === 'base';
-    const r = boardify(s.geo, {
-      thick: isGlass ? 0 : P.thick, fixedThick: isBase ? 2.4 : 0,
-      jitter: craft && !isGlass && !isBase ? P.jitter : 0, shift: P.shift, lift: P.lift,
-      glue: craft && !isGlass && !isBase && s.role !== 'dark' ? 0.07 : 0,
-      tile: TILE / SCALE, edgeTile: isBase ? 2.4 : P.thick * 1.5, seed: seed++ * 97, bvh: isBase ? null : bvh,
-    });
-    const k = (s.ctx ? 'c:' : 'm:') + s.role, b = buckets[k] || (buckets[k] = { role: s.role, ctx: s.ctx, face: [], edge: [], glue: [] });
-    b.face.push(r.face); b.edge.push(r.edge); b.glue.push(r.glue);
-    (s.ctx ? up.ctx : up.main).push(...r.up);
+    const b = s.build;
+    if (b.skip) continue;
+    if (b.solid) { const o = solid(s.pos, TT); O(b.solid).p.push(...o.p); O(b.solid).n.push(...o.n); O(b.solid).uv.push(...o.uv); continue; }
+    const { sheets, rest } = panelSheets(s.pos, centre);
+    for (const sh of sheets) {
+      emitSheet(sh, b.th, O(b.panel), O(b.edge || b.panel + 'E'), TT);
+      if (b.score) emitScores(sh, b.th, O(b.score), TT);
+      if (b.tape) emitTape(sh, b.th, O('tape'));
+    }
+    if (rest.length) { const o = solid(rest, TT); const k = b.panel; O(k).p.push(...o.p); O(k).n.push(...o.n); O(k).uv.push(...o.uv); }
   }
-  for (const b of Object.values(buckets)) {
-    const parent = b.ctx ? ctxGroup : world;
-    const f = merge(b.face), e = merge(b.edge), g = merge(b.glue);
-    if (f) addMesh(f, P[b.role], parent, b.role);
-    if (e) addMesh(e, P[b.role + 'E'] || P[b.role], parent, b.role + 'E');
-    if (g) addMesh(g, P.glue, parent, 'glue');
+  for (const [k, o] of Object.entries(outs)) addMesh(outGeo(o), M[k] || M.paperW, bld, k);
+
+  // board: 12 mm plywood, grey road paper on top, basswood plates for the city blocks
+  const hw = board.w / 2, hd = board.d / 2, bo = new Out(), top = new Out(), tE = new Out();
+  const sh = { o: [0, -1.2, 0], U: [1, 0, 0], V: [0, 0, -1], N: [0, 1, 0], r: [-hw, hw, -hd, hd], lines: [] };
+  emitSheet(sh, 2.4, new Out(), bo, TT);     // only its edges show
+  emitSheet({ ...sh, o: [0, ROAD / 2, 0] }, ROAD, top, tE, TT);
+  addMesh(outGeo(bo), M.board, world, 'board');
+  addMesh(outGeo(top), city ? M.road : M.plate, world, 'road'); addMesh(outGeo(tE), M.roadE, world, 'roadE');
+  const upTris = [];
+  if (city) {
+    addMesh(outGeo(city.plateTop), M.plate, world, 'plate');
+    addMesh(outGeo(city.plateEdge), M.plateE, world, 'plateE');
+    addMesh(outGeo(city.masses), M.ctx, ctxGroup, 'ctx');
+    // paper trees along the kerbs
+    const tr = new Out(), te = new Out(), R = rng(11), placed = [];
+    const blocked = (x, z, pad) => Math.abs(x) < rawSize.x / 2 + pad && Math.abs(z) < rawSize.z / 2 + pad ||
+      city.roofs.some(p => pointInTri2([x, z], p.pts) || pointInTri2([x + pad, z], p.pts) || pointInTri2([x - pad, z], p.pts) || pointInTri2([x, z + pad], p.pts) || pointInTri2([x, z - pad], p.pts));
+    for (const { a, b } of city.kerbs) {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 5) continue;
+      const d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], inw = [-d[1], d[0]];
+      for (let t = 3 + R() * 2; t < L - 2.5; t += 7.5 + R() * 2) {
+        const x = a[0] + d[0] * t + inw[0] * 1.5, z = a[1] + d[1] * t + inw[1] * 1.5;
+        if (Math.abs(x) > hw - 2 || Math.abs(z) > hd - 2 || blocked(x, z, 1.6) || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 4)) continue;
+        placed.push([x, z]);
+        paperTree(tr, te, x, lift, z, { h: 6 + R() * 2.5, r: 1.7 + R() * .6, rot: R() * Math.PI, seed: placed.length * 7 + 3 });
+      }
+    }
+    addMesh(outGeo(tr), M.tree, treeGroup, 'tree'); addMesh(outGeo(te), M.treeE, treeGroup, 'treeE');
+    for (let i = 0; i < city.plateTop.p.length; i += 9) {
+      const p = city.plateTop.p, a = new THREE.Vector3(p[i], p[i + 1], p[i + 2]), b2 = new THREE.Vector3(p[i + 3], p[i + 4], p[i + 5]), c = new THREE.Vector3(p[i + 6], p[i + 7], p[i + 8]);
+      upTris.push({ a, b: b2, c, area: new THREE.Vector3().crossVectors(b2.clone().sub(a), c.clone().sub(a)).length() / 2 });
+    }
+    placePeople(lift, placed, blocked);
   }
-  if (craft) for (const [k, list] of Object.entries(up)) {
-    const area = list.reduce((s, t) => s + t.area, 0);
-    const d = dust(list, Math.round(area * 1.6), k === 'ctx' ? 5 : 3);
-    const parent = k === 'ctx' ? ctxGroup : world;
-    if (d.specks) addMesh(d.specks, P.dustA, parent, 'dustA');
-    if (d.fibres) addMesh(d.fibres, P.dustB, parent, 'dustB');
+  // a little dust on the plates, as on any model that has stood around the studio
+  if (upTris.length && !Q.has('plain')) {
+    const area = upTris.reduce((s, t) => s + t.area, 0), d = dust(upTris, Math.round(area * .5), 3);
+    if (d.specks) addMesh(d.specks, M.dustA, world, 'dustA');
+    if (d.fibres) addMesh(d.fibres, M.dustB, world, 'dustB');
   }
-  modelBox.set(new THREE.Vector3(-rawSize.x / 2, 0, -rawSize.z / 2).multiplyScalar(SCALE), new THREE.Vector3(rawSize.x / 2, rawSize.y, rawSize.z / 2).multiplyScalar(SCALE));
+  modelBox.set(new THREE.Vector3(-rawSize.x / 2, 0, -rawSize.z / 2).multiplyScalar(SCALE), new THREE.Vector3(rawSize.x / 2, rawSize.y + lift, rawSize.z / 2).multiplyScalar(SCALE));
+}
+
+// scale figures (MakeHuman CC0 body, posed): a few at the entrances, some along the pavements
+function placePeople(lift, trees, blocked) {
+  if (!peopleGeos.length) return;
+  const R = rng(5), ray = new THREE.Raycaster(), ground = parts.filter(p => !/^(dust|tree|people)/.test(p.userData.role));
+  world.updateMatrixWorld(true);
+  // stand on whatever is under the spot (road paper, plate or the building's own floor), never inside the building
+  const standY = (x, z) => {
+    if (blocked(x, z, 0.6) && !(Math.abs(x) < rawSize.x / 2 + 3 && Math.abs(z) < rawSize.z / 2 + 3)) return null;
+    if (trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.2)) return null;
+    ray.set(new THREE.Vector3(x, 60, z).multiplyScalar(SCALE), new THREE.Vector3(0, -1, 0));
+    const h = ray.intersectObjects(ground, false)[0];
+    if (!h || h.point.y / SCALE > lift + 0.6) return null;
+    return h.point.y / SCALE;
+  };
+  const spots = [];
+  for (let i = 0; i < 400 && spots.length < 16; i++) {
+    const near = i % 3 !== 2, ang = R() * Math.PI * 2;
+    let x, z;
+    if (near) { x = (R() - .5) * (rawSize.x + 8); z = (R() - .5) * (rawSize.z + 8); }
+    else { const t = trees[Math.floor(R() * trees.length)]; if (!t) continue; x = t[0] + Math.cos(ang) * 2.2; z = t[1] + Math.sin(ang) * 2.2; }
+    if (Math.abs(x) > board.w / 2 - 2 || Math.abs(z) > board.d / 2 - 2) continue;
+    if (spots.some(s => Math.hypot(s[0] - x, s[1] - z) < (R() < .3 ? .8 : 2.5))) continue;
+    const y = standY(x, z); if (y === null) continue;
+    spots.push([x, z, y]);
+  }
+  const all = [];
+  for (const [x, z, y] of spots) {
+    const g = peopleGeos[Math.floor(R() * peopleGeos.length)].clone();
+    g.rotateY(R() * Math.PI * 2); g.scale(...Array(3).fill(.95 + R() * .1)); g.translate(x, y, z);
+    all.push(g);
+  }
+  if (all.length) addMesh(mergeGeometries(all), M.people, peopleGroup, 'people');
 }
 
 async function loadModel(url, opts = {}) {
@@ -461,51 +571,38 @@ async function loadModel(url, opts = {}) {
   const c = box.getCenter(new THREE.Vector3()), off = new THREE.Matrix4().makeTranslation(-c.x, -box.min.y, -c.z);
   let fit = 1;
   if (opts.fit) { const s = box.getSize(new THREE.Vector3()); fit = 42 / Math.max(s.x, s.z); off.premultiply(new THREE.Matrix4().makeScale(fit, fit, fit)); }
-  src = [];
+  src = []; city = null;
   root.traverse(o => {
     if (!o.isMesh) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     let g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(off, o.matrixWorld));
     g = g.index ? g.toNonIndexed() : g;
-    if (mats.length === 1 || !g.groups.length) { src.push({ geo: posOnly(g.attributes.position.array), role: roleOf(mats[0]) }); return; }
-    for (const gr of g.groups)          // split multi-material meshes
-      src.push({ geo: posOnly(g.attributes.position.array.slice(gr.start * 3, (gr.start + gr.count) * 3)), role: roleOf(mats[gr.materialIndex] || mats[0]) });
+    const P = g.attributes.position.array;
+    if (mats.length === 1 || !g.groups.length) { src.push({ pos: P, build: buildOf(mats[0]) }); return; }
+    for (const gr of g.groups) src.push({ pos: P.slice(gr.start * 3, (gr.start + gr.count) * 3), build: buildOf(mats[gr.materialIndex] || mats[0]) });
   });
   rawSize.copy(box.getSize(new THREE.Vector3()).multiplyScalar(fit));
-  board = { w: rawSize.x + 36, d: rawSize.z + 36 };   // ~18 m margin around the building
+  board = opts.ctx ? { w: rawSize.x + 56, d: rawSize.z + 48 } : { w: rawSize.x + 24, d: rawSize.z + 24 };
   boardSize = Math.max(board.w, board.d) * SCALE;
-  // base board: 2.4 m real = 12 mm thick at 1:200
-  const bg = new THREE.PlaneGeometry(board.w, board.d).rotateX(-Math.PI / 2).toNonIndexed();   // top only: boardify gives it 12 mm of edge
-  src.push({ geo: posOnly(bg.attributes.position.array), role: 'base' });
   if (opts.ctx) await loadContext(opts.ctx);
+  if (opts.people && !peopleGeos.length) {
+    const p = await loader.loadAsync(opts.people);
+    p.scene.updateMatrixWorld(true);
+    p.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); g.deleteAttribute('uv'); peopleGeos.push(g.index ? g.toNonIndexed() : g); } });
+  }
   setStatus('모형 만드는 중…'); await new Promise(r => setTimeout(r, 30));
-  bvh = buildBVH(src.filter(s => s.role !== 'glass').map(s => s.geo));
   build();
   focusPoint.set(0, rawSize.y * .35 * SCALE, 0);
 }
-function posOnly(arr) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(arr, 3)); return g; }
 
-// context massing from the studio city model, cut to the board and flattened onto it
+// context from the studio city model: blocks → plates, buildings → closed paper masses cut at the board edge
 async function loadContext(url) {
   const g = await loader.loadAsync(url);
   let geo = null; g.scene.traverse(o => { if (o.isMesh && !geo) geo = o.geometry.clone().applyMatrix4(o.matrixWorld); });
-  const s = geo.index ? geo.toNonIndexed() : geo, p = s.attributes.position;
-  const out = [], hx = board.w / 2 - 1, hz = board.d / 2 - 1, fx = rawSize.x / 2 + .5, fz = rawSize.z / 2 + .5;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i += 3) {
-    let inside = true, inFoot = true;
-    for (let k = i; k < i + 3; k++) {
-      v.fromBufferAttribute(p, k);
-      if (Math.abs(v.x) > hx || Math.abs(v.z) > hz) inside = false;
-      if (Math.abs(v.x) > fx || Math.abs(v.z) > fz) inFoot = false;
-    }
-    if (!inside || inFoot) continue;
-    let flat = true;
-    for (let k = i; k < i + 3; k++) { v.fromBufferAttribute(p, k); if (v.y > .9) flat = false; }
-    if (flat) continue;                            // ground/terrain triangles: the board is the ground
-    for (let k = i; k < i + 3; k++) { v.fromBufferAttribute(p, k); out.push(v.x, Math.max(0, v.y - .355), v.z); }
-  }
-  src.push({ geo: posOnly(new Float32Array(out)), role: 'ctx', ctx: true });
+  const s = geo.index ? geo.toNonIndexed() : geo;
+  const hw = board.w / 2, hd = board.d / 2;
+  city = cityModel(s.attributes.position.array, { x0: -hw, x1: hw, z0: -hd, z1: hd },
+    { x0: -rawSize.x / 2 - .5, x1: rawSize.x / 2 + .5, z0: -rawSize.z / 2 - .5, z1: rawSize.z / 2 + .5 }, { plate: PLATE, ground: ROAD, tile: TT });
 }
 
 // ---------- path tracer ----------
@@ -552,10 +649,10 @@ async function rebuildPT() {
 
 // ---------- camera ----------
 const VIEWS = {
-  bird: { az: 215, el: 32, dist: 2.1 },
-  low: { az: 200, el: 6, dist: 1.25, ty: .25 },
-  top: { az: 180, el: 78, dist: 2.2 },
-  close: { az: 228, el: 22, dist: 0.62, ty: .35 },
+  bird: { az: 35, el: 30, dist: 1.75 },
+  low: { az: 20, el: 5, dist: 0.75, ty: .2 },
+  top: { az: 0, el: 78, dist: 1.9 },
+  close: { az: 48, el: 20, dist: 0.5, ty: .35 },
 };
 function setView(k) {
   const v = VIEWS[k], r = boardSize * v.dist;
@@ -591,19 +688,13 @@ function kick() { lastSamples = -1; }
 controls.addEventListener('change', () => { updateFocus(); });
 controls.addEventListener('start', () => { $('hint').style.opacity = 0; });
 
-function applyPreset(name) {
-  presetName = name; M = PRESETS[name]();
-  if (src.length) build();     // sheet thickness and edges depend on the material
-  document.querySelectorAll('#mats button').forEach(b => b.classList.toggle('on', b.dataset.m === name));
-  if (ptReady) rebuildPT();   // new material objects: updateMaterials() keeps the old mesh→material table, so rebuild
-}
-document.querySelectorAll('#mats button').forEach(b => b.onclick = () => applyPreset(b.dataset.m));
 document.querySelectorAll('#views button').forEach(b => b.onclick = () => setView(b.dataset.v));
 $('fstop').oninput = updateFocus;
 const relight = () => { placeLights(); if (ptReady) { pathTracer.updateLights(); kick(); } };
 $('lightdir').oninput = relight; $('lighth').oninput = relight;
 $('expo').oninput = () => { renderer.toneMappingExposure = 0.75 * Math.pow(2, +$('expo').value / 100 * 1.5); $('expov').value = (+$('expo').value / 100 * 1.5).toFixed(1); if (ptReady) pathTracer.reset(); };
-$('ctx').onchange = async () => { ctxGroup.visible = $('ctx').checked; if (ptReady) await rebuildPT(); };
+for (const [id, grp] of [['ctx', ctxGroup], ['trees', treeGroup], ['people', peopleGroup]])
+  $(id).onchange = async () => { grp.visible = $(id).checked; if (ptReady) await rebuildPT(); };
 document.querySelectorAll('#qual button').forEach(b => b.onclick = () => { quality = +b.dataset.q; applyQuality(); pathTracer.reset(); });
 $('pt').onchange = () => { pathTracer.enablePathTracing = $('pt').checked; kick(); };
 
@@ -625,7 +716,7 @@ let wantShot = false;
 function saveShot() {
   renderer.domElement.toBlob(b => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(b);
-    a.download = `model-${presetName}-${Date.now()}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    a.download = `model-${Date.now()}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   });
 }
 
@@ -671,8 +762,7 @@ function frame(t) {
 // ---------- boot ----------
 (async () => {
   resize(); applyQuality();
-  document.querySelectorAll('#mats button').forEach(b => b.classList.toggle('on', b.dataset.m === presetName));
-  await loadModel('../assets/models/mokpo-archive.glb', { ctx: '../assets/models/mokpo-context.glb' });
+  await loadModel('../assets/models/mokpo-archive.glb', { ctx: '../assets/models/mokpo-context.glb', people: 'assets/people.glb' });
   placeLights();
   setView(VIEWS[Q.get('v')] ? Q.get('v') : 'bird');
   if (Q.has('cam')) {   // ?cam=x,y,z,tx,ty,tz in real metres, for repeatable shots
@@ -682,7 +772,7 @@ function frame(t) {
   if (Q.has('f')) { $('fstop').value = Q.get('f'); updateFocus(); }
   $('expov').value = '0.0';
   await rebuildPT();
-  window.PT = pathTracer; window.S = { scene, camera, soft, fill, sun, sky, renderer, controls, M: () => M, applyPreset, setView, kick };   // console tinkering
+  window.PT = pathTracer; window.S = { scene, camera, soft, fill, sun, sky, renderer, controls, M, build, rebuildPT, setView, kick };   // console tinkering
   if (TEST) {
     pathTracer.renderDelay = 0; pathTracer.fadeDuration = 0; pathTracer.minSamples = 0; pathTracer.tiles.set(1, 1);
     // let a harness step samples deterministically: window.step(n) renders n samples
