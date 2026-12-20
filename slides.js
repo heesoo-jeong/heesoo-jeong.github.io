@@ -182,6 +182,17 @@ const projectSlides = {
     I('pavilion', 6, 'Plan, elevation, section'),
   ] },
 
+  siteview: { name: 'Site View', slides: [
+    T({ kicker: 'AI-built tool · 2026', title: 'Site View', sub: 'Standing the design in its real street', rows: [
+      ['Year', '2026'],
+      ['Made with', 'Claude (AI coding assistant) · CesiumJS · Kakao Roadview · OpenStreetMap'],
+      ['Why', 'The Mokpo site was too far to visit often, and the studio city model was only white blocks. I needed to see the design at eye level, in the real street, while still designing.'],
+      ['How', 'I built it with an AI coding assistant, directing and checking each step. The studio city model is registered to OpenStreetMap roads, so the design sits at its true position. In street view the city model becomes an invisible mask over the real roadview, hiding the parts of the design that real buildings stand in front of.'],
+      ['What', 'Open it and the Mokpo site is there. Switch between bird’s-eye and street view, then change the date and time to recast the shadows.'] ] }),
+    { t: 'img', src: 'assets/siteview/spread.webp', cap: 'Portfolio spread' },
+    { t: 'img', src: 'assets/siteview/sun.webp', cap: 'Sun study / winter solstice 9:30, 12:00, 15:00, summer solstice 15:00' },
+  ] },
+
   concrete: { name: 'Tailoring Concrete', slides: [
     I('concrete', 1, 'Concrete atelier'),
     T({ kicker: 'Concrete formwork competition', title: 'Tailoring Concrete', sub: 'Formwork as a medium', body: [
