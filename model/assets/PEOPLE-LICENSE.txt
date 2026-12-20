@@ -1,0 +1,4 @@
+people.glb: 1:200 scale figures (12 poses, male/female).
+Body mesh, macro targets (asian-male-young / asian-female-young), rig and weights
+from MPFB2 / MakeHuman (https://github.com/makehumancommunity/mpfb2), assets released
+under CC0 1.0. Posed and reduced for this page; unpainted, like plastic model figures.
