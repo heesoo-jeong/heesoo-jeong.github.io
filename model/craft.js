@@ -92,6 +92,11 @@ export function panelSheets(pos, centre, { gap = 0.45 } = {}) {
     }
     const best = [...byN.values()].sort((a, b) => b.area - a.area)[0];
     if (!best) continue;
+    // only plain rectangles count as panels; any other outline keeps its real shape
+    const [bU, bV] = axes(best.n);
+    let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+    for (const t of comp) for (const p of triOf(pos, t)) { const u = dot(p, bU), v = dot(p, bV); a0 = Math.min(a0, u); a1 = Math.max(a1, u); b0 = Math.min(b0, v); b1 = Math.max(b1, v); }
+    if (best.area / ((a1 - a0) * (b1 - b0)) < 0.93) { for (const t of comp) rest.push(...pos.subarray(t * 9, t * 9 + 9)); continue; }
     // thickness along that normal
     let lo = 1e9, hi = -1e9;
     for (const t of comp) for (const p of triOf(pos, t)) { const d = dot(p, best.n); lo = Math.min(lo, d); hi = Math.max(hi, d); }
@@ -120,6 +125,11 @@ export function panelSheets(pos, centre, { gap = 0.45 } = {}) {
     }
     const r = [1e9, -1e9, 1e9, -1e9];
     for (const p of cl) { r[0] = Math.min(r[0], p.r[0]); r[1] = Math.max(r[1], p.r[1]); r[2] = Math.min(r[2], p.r[2]); r[3] = Math.max(r[3], p.r[3]); }
+    const covered = cl.reduce((s, p) => s + (p.r[1] - p.r[0] + gap) * (p.r[3] - p.r[2] + gap), 0);
+    if (cl.length > 1 && covered < 0.9 * (r[1] - r[0] + gap) * (r[3] - r[2] + gap)) {   // L-shapes, holes: one sheet per panel
+      for (const p of cl) sheets.push({ N: p.N, U: p.U, V: p.V, o: mul(p.N, p.mid), r: p.r.slice(), lines: [], n: 1 });
+      continue;
+    }
     const mid = cl.reduce((s, p) => s + p.mid, 0) / cl.length;
     // joints: panel edges inside the sheet, merged when closer than the gap between panels
     const lines = [];
@@ -175,7 +185,7 @@ export function emitScores(s, th, out, tile, w = 0.07) {
 }
 
 // thin masking tape over the panel joints and round the sheet's edge, on the outside face
-export function emitTape(s, th, out, { w = 0.24, border = true } = {}) {
+export function emitTape(s, th, out, { w = 0.07, border = true } = {}) {
   const { o, U, V, N, r } = s, [u0, u1, v0, v1] = r;
   const lines = s.lines.slice();
   if (border) lines.push([u0 + w / 2, v0, u0 + w / 2, v1], [u1 - w / 2, v0, u1 - w / 2, v1], [u0, v0 + w / 2, u1, v0 + w / 2], [u0, v1 - w / 2, u1, v1 - w / 2]);
