@@ -185,7 +185,7 @@ export function emitScores(s, th, out, tile, w = 0.07) {
 }
 
 // thin masking tape over the panel joints and round the sheet's edge, on the outside face
-export function emitTape(s, th, out, { w = 0.07, border = true } = {}) {
+export function emitTape(s, th, out, { w = 0.045, border = false } = {}) {
   const { o, U, V, N, r } = s, [u0, u1, v0, v1] = r;
   const lines = s.lines.slice();
   if (border) lines.push([u0 + w / 2, v0, u0 + w / 2, v1], [u1 - w / 2, v0, u1 - w / 2, v1], [u0, v0 + w / 2, u1, v0 + w / 2], [u0, v1 - w / 2, u1, v1 - w / 2]);
@@ -294,29 +294,47 @@ export function pointInTri2(p, t) {
   return false;
 }
 
-// paper tree: two identical cut-out silhouettes slotted together at right angles
-export function paperTree(out, edge, x, y, z, { h = 7, r = 2, rot = 0, seed = 1, th = 0.12, tile = 8 } = {}) {
-  const R = rng(seed), pts = [];
-  const trunkW = 0.16, trunkH = h * 0.32, cy = trunkH + r * 1.05, ry = (h - trunkH) / 2;
-  // crown: smooth leaf / circle shape, slightly irregular like a hand cut
-  const n = 28;
-  pts.push([trunkW, 0]);
+// paper trees, the kinds students cut by hand: slotted silhouettes (round, cloud, conifer, poplar)
+// or paper discs threaded on a stick. Returns nothing; writes faces into out, cut edges into edge.
+function outline(kind, h, r, R) {
+  const trunkW = 0.14, pts = [];
+  const trunkH = kind === 'conifer' ? h * 0.14 : kind === 'poplar' ? h * 0.2 : h * 0.32;
+  const top = h, bot = trunkH, cy = (top + bot) / 2, ry = (top - bot) / 2;
   const crown = [];
+  const n = 40;
   for (let i = 0; i <= n; i++) {
-    const a = -Math.PI / 2 + 0.22 + (i / n) * (2 * Math.PI - 0.44);
-    const k = 1 + (R() - .5) * 0.05;
-    crown.push([Math.cos(a) * r * k, cy + Math.sin(a) * ry * k]);
+    const t = i / n, a = -Math.PI / 2 + 0.2 + t * (2 * Math.PI - 0.4);
+    let x = Math.cos(a), y = Math.sin(a);
+    if (kind === 'cloud') { const k = 1 + 0.07 * Math.abs(Math.sin(a * 3.5 + .4)) + (R() - .5) * .03; x *= k; y *= k; }
+    else if (kind === 'poplar') { x *= 0.42; }
+    else if (kind === 'conifer') {   // zig-zag tiers narrowing to the tip
+      const yy = -1 + 2 * (i <= n / 2 ? i / (n / 2) : 2 - i / (n / 2)), tier = (yy + 1) / 2 * 4, f = 1 - (tier % 1) * .35;
+      x = (i <= n / 2 ? 1 : -1) * (1 - (yy + 1) / 2) * f; y = yy;
+    } else { const k = 1 + (R() - .5) * .05; x *= k; y *= k; }
+    crown.push([x * r, cy + y * ry]);
   }
-  // trunk joins the crown at its bottom
-  pts.push([trunkW, crown[0][1]]);
-  pts.push(...crown);
-  pts.push([-trunkW, crown[crown.length - 1][1]], [-trunkW, 0]);
-  for (const ang of [rot, rot + Math.PI / 2]) {
-    const c = Math.cos(ang), s = Math.sin(ang);
+  if (kind === 'conifer') crown.sort((p, q) => Math.atan2(p[1] - cy, p[0]) - Math.atan2(q[1] - cy, q[0]));
+  pts.push([trunkW, 0], [trunkW, Math.min(...crown.map(p => p[1]))]);
+  const right = crown.filter(p => p[0] >= 0).sort((p, q) => p[1] - q[1]), left = crown.filter(p => p[0] < 0).sort((p, q) => q[1] - p[1]);
+  pts.push(...right, ...left, [-trunkW, Math.min(...crown.map(p => p[1]))], [-trunkW, 0]);
+  return { pts, ctr: [0, cy] };
+}
+export function paperTree(out, edge, x, y, z, { h = 7, r = 2, rot = 0, seed = 1, th = 0.1, tile = 8, kind = 'round', blades = 2, trunk = null } = {}) {
+  const R = rng(seed);
+  if (kind === 'stack') {   // paper discs on a stick, getting smaller to the top
+    const rod = 0.07, n = 5 + Math.floor(R() * 3);
+    stick(trunk || out, x, y, z, rod, h * 0.95);
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), yy = y + h * (0.35 + 0.6 * t), rr = r * (1.05 - 0.6 * t) * (0.9 + R() * .2);
+      disc(out, edge, x + (R() - .5) * .1, yy, z + (R() - .5) * .1, rr, th, R, tile);
+    }
+    return;
+  }
+  const { pts, ctr } = outline(kind, h, r, R);
+  for (let bI = 0; bI < blades; bI++) {
+    const ang = rot + bI * Math.PI / blades, c = Math.cos(ang), s = Math.sin(ang);
     const W = (px, py, w) => [x + c * px - s * w, y + py, z + s * px + c * w];
     const N = [-s, 0, c];
-    // faces (fan from centre of crown works because the outline is star-shaped from there)
-    const ctr = [0, cy];
     for (const side of [1, -1]) {
       const w = side * th / 2, nn = mul(N, side);
       for (let i = 0; i < pts.length; i++) {
@@ -329,8 +347,130 @@ export function paperTree(out, edge, x, y, z, { h = 7, r = 2, rot = 0, seed = 1,
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length];
       const d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...d) || 1, n2 = [d[1] / l, -d[0] / l];
-      const nn = norm([c * n2[0], n2[1], s * n2[0]]);
-      edge.quad(W(a[0], a[1], -th / 2), W(b[0], b[1], -th / 2), W(b[0], b[1], th / 2), W(a[0], a[1], th / 2), nn);
+      edge.quad(W(a[0], a[1], -th / 2), W(b[0], b[1], -th / 2), W(b[0], b[1], th / 2), W(a[0], a[1], th / 2), norm([c * n2[0], n2[1], s * n2[0]]));
     }
   }
+}
+function stick(out, x, y, z, r, h) {
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283, b = (i + 1) / n * 6.283, nm = [Math.cos((a + b) / 2), 0, Math.sin((a + b) / 2)];
+    out.quad([x + Math.cos(a) * r, y, z + Math.sin(a) * r], [x + Math.cos(b) * r, y, z + Math.sin(b) * r], [x + Math.cos(b) * r, y + h, z + Math.sin(b) * r], [x + Math.cos(a) * r, y + h, z + Math.sin(a) * r], nm);
+  }
+}
+function disc(out, edge, x, y, z, r, th, R, tile) {
+  const n = 24, pts = [];
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283, k = 1 + (R() - .5) * .08; pts.push([x + Math.cos(a) * r * k, z + Math.sin(a) * r * k]); }
+  for (const [yy, ny] of [[y + th / 2, 1], [y - th / 2, -1]]) for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], uv = p => [p[0] / tile, p[1] / tile];
+    out.tri([x, yy, z], [a[0], yy, a[1]], [b[0], yy, b[1]], [0, ny, 0], [uv([x, z]), uv(a), uv(b)]);
+  }
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], nm = norm([(a[0] + b[0]) / 2 - x, 0, (a[1] + b[1]) / 2 - z]);
+    edge.quad([a[0], y - th / 2, a[1]], [b[0], y - th / 2, b[1]], [b[0], y + th / 2, b[1]], [a[0], y + th / 2, a[1]], nm);
+  }
+}
+
+/**
+ * Paper cladding the way it is made: every outside plane of the cladding is ONE sheet of paper,
+ * cut to the outline the panels cover (openings stay open), folded round the corners,
+ * with the panel joints scored in. Inside faces of the CAD panels are dropped.
+ * Returns { face: Out, score: Out }.
+ */
+export function paperCladding(pos, centre, tile, { gap = 0.16, cell = 0.05 } = {}) {
+  const face = new Out(), score = new Out();
+  const comps = components(pos), compOf = new Int32Array(pos.length / 9);
+  comps.forEach((c, i) => { for (const t of c) compOf[t] = i; });
+  // outward triangles grouped by plane
+  const groups = [];
+  for (let t = 0; t < pos.length / 9; t++) {
+    const [a, b, c] = triOf(pos, t), cr = cross(sub(b, a), sub(c, a)), l = Math.hypot(...cr); if (l < 2e-6) continue;
+    const n = mul(cr, 1 / l), cc = mul(add(add(a, b), c), 1 / 3), out = sub(cc, centre);
+    if (Math.abs(n[1]) < .9) { out[1] = 0; if (dot(n, out) < 0) continue; } else if (n[1] < 0) continue;
+    const d = dot(cc, n);
+    let g = groups.find(g => dot(g.n, n) > .999 && Math.abs(g.d - d) < .14);
+    if (!g) { g = { n, d, tris: [], dmax: -1e9 }; groups.push(g); }
+    g.tris.push(t); g.dmax = Math.max(g.dmax, d);
+  }
+  for (const g of groups) {
+    const [U, V] = axes(g.n);
+    let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    const T2 = g.tris.map(t => triOf(pos, t).map(p => [dot(p, U), dot(p, V)]));
+    for (const tr of T2) for (const [u, v] of tr) { u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const nu = Math.max(1, Math.round((u1 - u0) / cell)), nv = Math.max(1, Math.round((v1 - v0) / cell));
+    if (nu * nv > 4e6) continue;
+    const cu = (u1 - u0) / nu, cv = (v1 - v0) / nv, grid = new Uint8Array(nu * nv);
+    // rasterise the panel faces (cell centres inside a triangle)
+    for (const [A, B, C] of T2) {
+      const iu0 = Math.max(0, Math.floor((Math.min(A[0], B[0], C[0]) - u0) / cu)), iu1 = Math.min(nu - 1, Math.ceil((Math.max(A[0], B[0], C[0]) - u0) / cu));
+      const iv0 = Math.max(0, Math.floor((Math.min(A[1], B[1], C[1]) - v0) / cv)), iv1 = Math.min(nv - 1, Math.ceil((Math.max(A[1], B[1], C[1]) - v0) / cv));
+      for (let j = iv0; j <= iv1; j++) for (let i = iu0; i <= iu1; i++) {
+        const p = [u0 + (i + .5) * cu, v0 + (j + .5) * cv];
+        if (pointInTri2(p, [A, B, C])) grid[j * nu + i] = 1;
+      }
+    }
+    // close the joints between panels (gap) so the sheet is continuous; openings wider than that stay
+    const k = Math.ceil(gap / Math.min(cu, cv) / 2);
+    const morph = (src, dil) => {
+      const tmp = new Uint8Array(src.length), out = new Uint8Array(src.length);
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        let v = dil ? 0 : 1;
+        for (let x = Math.max(0, i - k); x <= Math.min(nu - 1, i + k); x++) { const s = src[j * nu + x]; if (dil ? s : !s) { v = dil ? 1 : 0; break; } }
+        tmp[j * nu + i] = v;
+      }
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        let v = dil ? 0 : 1;
+        for (let y = Math.max(0, j - k); y <= Math.min(nv - 1, j + k); y++) { const s = tmp[y * nu + i]; if (dil ? s : !s) { v = dil ? 1 : 0; break; } }
+        out[j * nu + i] = v;
+      }
+      return out;
+    };
+    const closed = morph(morph(grid, true), false);
+    for (let i = 0; i < grid.length; i++) closed[i] |= grid[i];
+    // greedy rectangles → quads on the outermost plane of the group
+    const o = mul(g.n, g.dmax), used = new Uint8Array(closed.length);
+    const P = (u, v) => lerp3(o, U, V, u, v, g.n, 0.01), uv = (u, v) => [u / tile, v / tile];
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      if (!closed[j * nu + i] || used[j * nu + i]) continue;
+      let w = 1; while (i + w < nu && closed[j * nu + i + w] && !used[j * nu + i + w]) w++;
+      let h = 1;
+      grow: while (j + h < nv) { for (let x = i; x < i + w; x++) if (!closed[(j + h) * nu + x] || used[(j + h) * nu + x]) break grow; h++; }
+      for (let y = j; y < j + h; y++) for (let x = i; x < i + w; x++) used[y * nu + x] = 1;
+      const a0 = u0 + i * cu, a1 = u0 + (i + w) * cu, b0 = v0 + j * cv, b1 = v0 + (j + h) * cv;
+      face.quad(P(a0, b0), P(a1, b0), P(a1, b1), P(a0, b1), g.n, [uv(a0, b0), uv(a1, b0), uv(a1, b1), uv(a0, b1)]);
+    }
+    // score lines along the panel edges that fall inside the sheet
+    const rects = new Map();
+    g.tris.forEach((t, ti) => {
+      const c = compOf[t], r = rects.get(c) || [1e9, -1e9, 1e9, -1e9];
+      for (const [u, v] of T2[ti]) { r[0] = Math.min(r[0], u); r[1] = Math.max(r[1], u); r[2] = Math.min(r[2], v); r[3] = Math.max(r[3], v); }
+      rects.set(c, r);
+    });
+    const inside = (u, v) => { const i = Math.floor((u - u0) / cu), j = Math.floor((v - v0) / cv); return i >= 0 && j >= 0 && i < nu && j < nv && closed[j * nu + i]; };
+    const lines = [];
+    const collect = (vert) => {
+      const cand = [];
+      for (const r of rects.values()) {
+        const [a0, a1, b0, b1] = vert ? r : [r[2], r[3], r[0], r[1]];
+        for (const x of [a0, a1]) cand.push({ x, a: b0, b: b1 });
+      }
+      cand.sort((p, q) => p.x - q.x);
+      const gs = [];
+      for (const c of cand) { const G = gs[gs.length - 1]; if (G && c.x - G.x1 < gap) { G.x1 = c.x; G.items.push(c); } else gs.push({ x0: c.x, x1: c.x, items: [c] }); }
+      for (const G of gs) {
+        const x = (G.x0 + G.x1) / 2, iv = G.items.map(c => [c.a, c.b]).sort((p, q) => p[0] - q[0]);
+        let cur = null;
+        const push = () => {
+          if (!cur) return; const m = (cur[0] + cur[1]) / 2, e = .2;
+          const ok = vert ? inside(x - e, m) && inside(x + e, m) : inside(m, x - e) && inside(m, x + e);   // a joint, not the sheet's own edge
+          if (ok) lines.push(vert ? [x, cur[0], x, cur[1]] : [cur[0], x, cur[1], x]);
+        };
+        for (const [a, b] of iv) { if (cur && a <= cur[1] + gap) cur[1] = Math.max(cur[1], b); else { push(); cur = [a, b]; } }
+        push();
+      }
+    };
+    collect(true); collect(false);
+    emitScores({ o, U, V, N: g.n, lines }, 0.02, score, tile, 0.05);
+  }
+  return { face, score };
 }
