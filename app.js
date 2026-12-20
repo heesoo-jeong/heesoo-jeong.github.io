@@ -42,11 +42,11 @@ const rows=(s.rows||[]).map(r=>`<div class="tp-row"><span>${esc(r[0])}</span><p>
 const body=(s.body||[]).map(b=>`<p>${esc(b)}</p>`).join('');
 return `<div class="plate text-plate">${s.kicker?`<p class="tp-kicker">${esc(s.kicker)}</p>`:''}<h2>${esc(s.title)}</h2>${s.sub?`<p class="tp-sub">${esc(s.sub)}</p>`:''}${rows?`<div class="tp-rows">${rows}</div>`:''}${body?`<div class="tp-body">${body}</div>`:''}</div>`}
 const pdfPages={moly:[3,11],archive:[12,15],library:[16,19],cat:[20,23],structure:[24,25],pavilion:[26,26],concrete:[27,27,33]};
-const heroImg={structure:'assets/structure.webp'};
+const heroImg={structure:'assets/structure.webp',archive:'assets/archive-hero.webp'},heroFit=['archive'];
 function sliderData(p){const d=projectSlides[p.id],name=d?d.name:p.title,list=[];
 const mob=matchMedia('(max-width: 800px)').matches;
 if(p.video)list.push({t:'hero',video:(mob&&p.mobileVideo)?p.mobileVideo:p.video,poster:p.poster||''});
-else list.push({t:'hero',img:heroImg[p.id]||(typeof p.pages[0]==='string'&&!['library','concrete','pavilion'].includes(p.id)?imageSource(p.pages[0]):'assets/'+p.id+'.webp')});
+else list.push({t:'hero',fit:heroFit.includes(p.id),img:heroImg[p.id]||(typeof p.pages[0]==='string'&&!['library','concrete','pavilion'].includes(p.id)?imageSource(p.pages[0]):'assets/'+p.id+'.webp')});
 const Ts=d?d.slides.filter(x=>x.t==='text'):[];
 if(Ts.length){const paras=[],rows=[],cred=[];const f=Ts[0];if(f.sub)paras.push(f.sub+'.');(f.rows||[]).forEach(r=>{if(/^(why|how|what)$/i.test(r[0]))paras.push(r[1]);else rows.push(r)});Ts.forEach(t=>(t.body||[]).forEach(b=>paras.push(b)));
 if(f.kicker)cred.push(['Project',f.kicker,0]);if(p.type)cred.push(['Type',p.type,1]);rows.forEach((r,i)=>cred.push([r[0],r[1],2+i]));list.push({t:'text',id:p.id,paras,cred})}
@@ -62,7 +62,7 @@ const bar=`<div class="ss-lang" role="group" aria-label="Language">${[['en','EN'
 return `<input type="checkbox" id="ss-tab" hidden><div class="ss-tab ss-tab-a" lang="${L}">${bar}${paras.map(t=>`<p>${esc(t)}</p>`).join('')}${cred.length?`<label class="ss-tab-btn" for="ss-tab">${esc(ui.credits)}</label>`:''}</div>${cred.length?`<div class="ss-tab ss-tab-b" lang="${L}">${bar}<ul class="ss-credits">${cred.map(r=>`<li><h6>${esc(r[0])}</h6><p>${esc(r[1])}</p></li>`).join('')}</ul><label class="ss-tab-btn" for="ss-tab">${esc(ui.text)}</label></div>`:''}`}
 document.addEventListener('click',e=>{const b=e.target.closest('.ss-lang button');if(!b||!activeProject)return;textLang=b.dataset.lang;const t=activeProject.slides.find(x=>x.t==='text'),box=document.querySelector('.ss-text-in');if(t&&box){const credOpen=box.querySelector('#ss-tab')?.checked;box.innerHTML=textInner(t);if(credOpen)box.querySelector('#ss-tab').checked=true}});
 function slideMarkup(s,i,name){
-if(s.t==='hero')return `<div class="ss-slide ss-hero">${s.video?`<video src="${esc(s.video)}" poster="${esc(s.poster)}" muted loop playsinline preload="auto" aria-label="${esc(name)}"></video>`:`<img src="${esc(s.img)}" alt="${esc(name)}" fetchpriority="high">`}</div>`;
+if(s.t==='hero')return `<div class="ss-slide ss-hero${s.fit?' ss-hero-fit':''}">${s.video?`<video src="${esc(s.video)}" poster="${esc(s.poster)}" muted loop playsinline preload="auto" aria-label="${esc(name)}"></video>`:`<img src="${esc(s.img)}" alt="${esc(name)}" fetchpriority="high">`}</div>`;
 if(s.t==='siteview')return `<div class="ss-slide ss-sv"><figure class="sv-media"><img src="assets/siteview/bird.webp" alt="Site View: the Mokpo Remodeling Archive placed in its real city block" loading="lazy"><figcaption>목포 리모델링 아카이브, 실제 블록에 얹은 모습 · Mokpo Remodeling Archive in its real block</figcaption></figure><div class="sv-card"><p class="sv-kick">Site View <span>직접 건물 넣어서 보기</span></p><h3>설계한 건물을 실제 거리에 세워 보면, 어떻게 보일까?</h3><p>목포 리모델링 아카이브 대지에서 처음 썼다. 모델을 실제 좌표에 얹고, 로드뷰 위에서 눈높이로 둘러보고, 날짜와 시간을 바꿔 그림자를 본다.</p><p class="sv-en">First used on the Mokpo Remodeling Archive site: the model sits at its true position, you walk around it over street view, and the shadows follow the date and time.</p><a class="sv-open" href="siteview/?p=mokpo" target="_blank" rel="noopener">Open Site View ↗</a></div></div>`;
 if(s.t==='text')return `<div class="ss-slide ss-text"><div class="ss-text-in">${textInner(s)}</div></div>`;
 return `<div class="ss-slide ss-page"><img src="${esc(s.src)}" alt="${esc(name)} — ${i}" loading="${i<4?'eager':'lazy'}"></div>`}
