@@ -182,6 +182,18 @@ const projectSlides = {
     I('pavilion', 6, 'Plan, elevation, section'),
   ] },
 
+  collage: { name: 'Collage Studio', slides: [
+    T({ kicker: 'AI-built tool · 2026', title: 'Collage Studio', sub: 'A 3D model, dressed like a Photoshop collage', rows: [
+      ['Year', '2026'],
+      ['Made with', 'Claude (AI coding assistant) · Three.js'],
+      ['Why', 'Collage-style architectural images are usually made by hand in Photoshop: textures cut out and pasted face by face, and redone every time the model changes. I wanted the collage look without losing the exact geometry.'],
+      ['How', 'I built it with an AI coding assistant, directing and checking each step. The model’s own layer names and colours are read to guess a material, swatches wrap at real-world size without UVs, and each face is painted in two collage tones, lit and shaded, with multiply-style shadows.'],
+      ['What', 'Open a GLB or OBJ, pick materials, rotate freely, and save a PNG or a layered file for Photoshop.'] ],
+      body: [
+      'Features: auto material by layer name and colour · 64 swatches (concrete, brick, stone, timber, tile, metal, landscape) · Shift+click to change one object · section cut · two-tone collage shading and shadow · garden tab: draw an area and 41 plant species are planted, with seasons and wind · planting drawn as oil, watercolour, pencil, paper model, point cloud, risograph or 1-bit · PNG and layered export.'] }),
+    { t: 'img', src: 'assets/collage/view.webp', cap: 'Mokpo model with auto-picked materials' },
+  ] },
+
   siteview: { name: 'Site View', slides: [
     T({ kicker: 'AI-built tool · 2026', title: 'Site View', sub: 'Standing the design in its real street', rows: [
       ['Year', '2026'],
@@ -189,7 +201,7 @@ const projectSlides = {
       ['Why', 'The Mokpo site was too far to visit often, and the studio city model was only white blocks. I needed to see the design at eye level, in the real street, while still designing.'],
       ['How', 'I built it with an AI coding assistant, directing and checking each step. The studio city model is registered to OpenStreetMap roads, so the design sits at its true position. In street view the city model becomes an invisible mask over the real roadview, hiding the parts of the design that real buildings stand in front of.'],
       ['What', 'Open it and the Mokpo site is there. Switch between bird’s-eye and street view, then change the date and time to recast the shadows.'] ] }),
-    { t: 'img', src: 'assets/siteview/spread.webp', cap: 'Portfolio spread' },
+    { t: 'img', src: 'assets/siteview/spread.webp', cap: 'Portfolio spread · street-view frames © kakao' },
     { t: 'img', src: 'assets/siteview/sun.webp', cap: 'Sun study / winter solstice 9:30, 12:00, 15:00, summer solstice 15:00' },
   ] },
 
