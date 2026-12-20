@@ -64,7 +64,7 @@ const projectSlides = {
     T({ kicker: 'Adaptive reuse · Mokpo', title: 'Mokpo Remodeling Archive', sub: 'Preservation through transformation', rows: [
       ['Year', '2025 Spring'],
       ['Studio', 'Architectural Design 5 · Prof. Yoonhie Lee Studio'],
-      ['Why', 'Can new spatial experiences be created while preserving the traces of an existing building?'],
+      ['Why', 'Can an old building take on a new use by following the context around it?'],
       ['How', 'The original roof truss is preserved, with new structures and spaces introduced beneath it. An opening through the centre connects the city in front with the mountain behind.'],
       ['What', 'As visitors move through the building they meet traces of the past, new architectural elements and views of the landscape within a single journey.'] ] }),
     I('archive', 3, 'Existing roof truss structure'),
@@ -92,7 +92,7 @@ const projectSlides = {
     T({ kicker: 'University library', title: 'Maze Library', sub: 'Architecture of discovery', rows: [
       ['Year', '2024 Spring'],
       ['Studio', 'Architectural Design 3 · Prof. Sunhyun Kim Studio'],
-      ['Why', 'What if a library let visitors explore freely rather than follow a fixed route?'],
+      ['Why', 'A library to explore freely, not follow a fixed route?'],
       ['How', 'Spaces of different heights and sizes connect in many directions. Views open and close along crossing paths, and changing floor levels show the same spaces from new angles.'],
       ['What', 'Moving through the library becomes discovery rather than arrival. Visitors find their own routes and places to read and rest.'] ] }),
     I('library', 2, 'Physical model'),
@@ -119,7 +119,7 @@ const projectSlides = {
     T({ kicker: 'House for a content creator', title: 'Cat House', sub: 'Coexisting spatial worlds', rows: [
       ['Year', '2023 Spring'],
       ['Studio', 'Architectural Design 1 · Prof. Da Un Yoo Studio'],
-      ['Why', 'How can one home hold the different ways humans and cats live?'],
+      ['Why', 'Can the lives of people and cats fit in one home?'],
       ['How', 'Shared and private areas sit along a central axis, with changes in floor level defining each space. Stairs and split levels link rooms for people and make paths where cats climb and rest.'],
       ['What', 'The same space serves different purposes depending on who uses it.'] ] }),
     I('cat', 2, 'Living room / shared levels'),
