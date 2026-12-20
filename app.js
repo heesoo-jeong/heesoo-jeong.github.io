@@ -49,6 +49,7 @@ else list.push({t:'hero',img:heroImg[p.id]||(typeof p.pages[0]==='string'&&!['li
 const Ts=d?d.slides.filter(x=>x.t==='text'):[];
 if(Ts.length){const paras=[],rows=[],cred=[];const f=Ts[0];if(f.sub)paras.push(f.sub+'.');(f.rows||[]).forEach(r=>{if(/^(why|how|what)$/i.test(r[0]))paras.push(r[1]);else rows.push(r)});Ts.forEach(t=>(t.body||[]).forEach(b=>paras.push(b)));
 if(f.kicker)cred.push(['Project',f.kicker,0]);if(p.type)cred.push(['Type',p.type,1]);rows.forEach((r,i)=>cred.push([r[0],r[1],2+i]));list.push({t:'text',id:p.id,paras,cred})}
+if(p.id==='archive')list.push({t:'siteview'});
 if(p.id==='housing'){for(let n=2;n<=8;n++)list.push({t:'page',src:`assets/pf/gil-${String(n).padStart(2,'0')}.webp`})}
 else if(pdfPages[p.id]){const[a,b,...x]=pdfPages[p.id];for(const n of [...Array(b-a+1).keys()].map(k=>a+k).concat(x))list.push({t:'page',src:`assets/pf/pf-${String(n).padStart(2,'0')}.webp`})}
 else if(d)d.slides.filter(x=>x.t==='img').forEach(x=>list.push({t:'page',src:x.src}));
@@ -61,6 +62,7 @@ return `<input type="checkbox" id="ss-tab" hidden><div class="ss-tab ss-tab-a" l
 document.addEventListener('click',e=>{const b=e.target.closest('.ss-lang button');if(!b||!activeProject)return;textLang=b.dataset.lang;const t=activeProject.slides.find(x=>x.t==='text'),box=document.querySelector('.ss-text-in');if(t&&box){const credOpen=box.querySelector('#ss-tab')?.checked;box.innerHTML=textInner(t);if(credOpen)box.querySelector('#ss-tab').checked=true}});
 function slideMarkup(s,i,name){
 if(s.t==='hero')return `<div class="ss-slide ss-hero">${s.video?`<video src="${esc(s.video)}" poster="${esc(s.poster)}" muted loop playsinline preload="auto" aria-label="${esc(name)}"></video>`:`<img src="${esc(s.img)}" alt="${esc(name)}" fetchpriority="high">`}</div>`;
+if(s.t==='siteview')return `<div class="ss-slide ss-sv"><figure class="sv-media"><video src="assets/siteview/mokpo-sun.mp4" poster="assets/siteview/mokpo-sun.webp" muted loop playsinline preload="metadata" aria-label="Site View: the Mokpo remodel in its real block, winter-solstice sun from 9:30 to 15:30"></video><figcaption>동지 09:30 → 15:30 · Winter solstice sun</figcaption></figure><div class="sv-card"><p class="sv-kick">Site View <span>실제 대지에서 보기</span></p><h3>설계한 건물을 실제 거리에 세워 보면, 어떻게 보일까?</h3><p>주변 건물 사이, 거리 높이에서 이 리모델링이 어떻게 보이는지 확인하려고 만든 도구. 모델을 실제 좌표에 얹고, 로드뷰 위에서 눈높이로 둘러보고, 날짜와 시간을 바꿔 그림자를 본다.</p><p class="sv-en">A tool I built to check this remodel among its real neighbours, at street level: the model sits at its true position, you walk around it over street view, and the shadows follow the date and time.</p><a class="sv-open" href="siteview/?p=mokpo" target="_blank" rel="noopener">Open Site View ↗</a></div></div>`;
 if(s.t==='text')return `<div class="ss-slide ss-text"><div class="ss-text-in">${textInner(s)}</div></div>`;
 return `<div class="ss-slide ss-page"><img src="${esc(s.src)}" alt="${esc(name)} — ${i}" loading="${i<4?'eager':'lazy'}"></div>`}
 function buildSlider(p){const{name,list}=sliderData(p);p.slides=list;const n=list.length;
