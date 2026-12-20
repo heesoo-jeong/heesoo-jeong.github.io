@@ -146,3 +146,18 @@ body{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.ss-track{transition:none}}
 
 .ss.on-dark .ss-left{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M54 16H5M17 4 5 16l12 12' fill='none' stroke='%23fff' stroke-width='2.6'/%3E%3C/svg%3E") 4 16,w-resize}.ss.on-dark .ss-right{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M2 16h49M39 4l12 12-12 12' fill='none' stroke='%23fff' stroke-width='2.6'/%3E%3C/svg%3E") 52 16,e-resize}
+
+/* Mokpo: Site View slide (own renders only; the live tool opens in a new tab) */
+.ss-sv{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;padding:var(--top) var(--pad) var(--bot);box-sizing:border-box}
+.sv-media{margin:0;position:relative;min-height:0;display:flex;flex-direction:column}
+.sv-media video{flex:1;min-height:0;width:100%;object-fit:cover;background:#eceae4}
+.sv-media figcaption{font-size:12px;line-height:1.3;margin-top:6px;color:#555}
+.sv-card{position:relative;z-index:5;align-self:end;font-family:'Pretendard Variable',Pretendard,Arial,sans-serif;word-break:keep-all}
+.sv-kick{margin:0 0 .7em;font:700 15px/1 Arial,'Helvetica Neue',sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.sv-kick span{text-transform:none;font-family:'Pretendard Variable',Pretendard,sans-serif;font-weight:500;margin-left:.5em;letter-spacing:0}
+.sv-card h3{margin:0 0 .7em;font-size:clamp(20px,1.9vw,30px);line-height:1.3;font-weight:750;letter-spacing:-.03em}
+.sv-card p{margin:0 0 .8em;font-size:15px;line-height:1.6}
+.sv-card .sv-en{font-family:Arial,'Helvetica Neue',sans-serif;font-size:13px;line-height:1.45;color:#555}
+.sv-open{display:inline-block;margin-top:.4em;padding:.55em 1em;border:2px solid #121212;font:700 15px/1 Arial,'Helvetica Neue',sans-serif;color:#121212;text-decoration:none}
+.sv-open:hover{opacity:1;background:#121212;color:#fff}
+@media(max-width:800px){.ss-sv{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:14px}.sv-card h3{font-size:19px}.sv-card p{font-size:14px;margin-bottom:.6em}.sv-card .sv-en{display:none}}
