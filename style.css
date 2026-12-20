@@ -169,3 +169,11 @@
 .split-hero .filmbox{left:50%;background:#ebfdfd}
 .split-hero .hero-right{display:block;width:50%}
 @media(max-width:800px){.split-hero .media iframe.tourframe{width:100%;height:50%;bottom:auto}.split-hero .filmbox{left:0;top:50%}.split-hero .hero-right{top:50%;width:100%}}
+
+/* Other Projects v3: one aligned row, names under each */
+#tiles{display:flex;align-items:center;justify-content:center;gap:2.2vw;padding:0 5vw 6vh;box-sizing:border-box}
+#tiles .tile,#tiles .tile:nth-child(n){position:relative;left:auto;top:auto;width:auto;flex:var(--a) 1 0;min-width:0}
+#tiles .tile img,#tiles .tile:nth-child(n) img{width:100%;height:auto}
+#tiles span{display:block;position:static;background:none;padding:10px 0 0;font-size:clamp(12px,.95vw,16px);font-weight:700;letter-spacing:-.02em;color:#121212}
+#tiles .tile:hover,#tiles .tile:focus-visible{transform:scale(1.04)}
+@media(max-width:800px){#tiles{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto;align-content:center;align-items:start;gap:22px 14px;padding:64px 16px 150px}#tiles .tile:nth-child(n){grid-row:auto;grid-column:auto}#tiles .tile:nth-child(n) img{aspect-ratio:4/3;object-fit:cover}#tiles .tile:nth-child(1) img{object-fit:contain}#tiles span{font-size:12px;padding-top:6px}}
