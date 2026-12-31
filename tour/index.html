@@ -65,6 +65,7 @@ body.in .ctxbtn{display:none}
 body.in .ctxbtn{display:none}
 .credit{display:none}.tabs{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 104px)}.places button{width:104px}.places img{width:104px;height:52px}}
 @media(prefers-reduced-motion:reduce){.fade{transition:none}}
+body:not(.in) .places .out{display:none}
 /* embedded in the portfolio site */
 [data-embed] .head{display:none}
 /* hero: places as a vertical column on the right */
@@ -130,12 +131,6 @@ body.in .ctxbtn{display:none}
   <h1>Mokpo Old Town Remodel</h1>
   <p class="sub">A café and archive built over an old market hall, keeping its roof trusses and columns.</p>
 </div>
-<div class="tabs" role="group" aria-label="View">
-  <button id="bOut" aria-pressed="true">Exterior</button>
-  <button id="bIn" aria-pressed="false">Interior 360°</button>
-</div>
-<button class="ctxbtn" id="bCtx" aria-pressed="true">Surroundings: on</button>
-<div class="hint" id="hint">Drag left/right to rotate<br>Drag up/down to change height · Scroll to zoom</div>
 <nav class="places" id="places" aria-label="Interior spots"></nav>
 <p class="credit">Some 3D assets CC BY: teenlin3, Renderpeople, OverseerThuror, PuzzledPapaya, endlessvoidmc, endonoriko, jungle_jim, lolipop_1707 (Sketchfab) · Textures & plants Poly Haven CC0</p>
 <script>
@@ -153,42 +148,58 @@ const PANOS=[
 const byId=Object.fromEntries(PANOS.map(p=>[p.id,p]));
 /* ---------------- exterior turntable ---------------- */
 const tc=$('tc'),tx=tc.getContext('2d');
-const SETS={t:[...Array(TURN.rows)].map(()=>Array(TURN.n).fill(null)),n:[...Array(TURN.rows)].map(()=>Array(TURN.n).fill(null))};
-let cur_set='t',frames=SETS.t;const started={};
+const frames=[...Array(TURN.rows)].map(()=>Array(TURN.n).fill(null));
 let bgSet=false,fi=0,row=0,zoom=1,panX=0,panY=0,need=true,auto=!reduce,loadedN=0;
 const total=TURN.rows*TURN.n;
 function loadImg(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src;});}
-async function loadTurn(set='t'){
-  if(started[set])return;started[set]=true;const F=SETS[set];let ln=0;
+async function loadTurn(){
+  const F=frames;
   // coarse-to-fine order: every 8th, every 4th, every 2nd, rest
   const order=[];const seen=new Set();
   for(const r of [0,1])for(const st of [8,4,2,1])for(let i=0;i<TURN.n;i+=st){const k=r*1000+i;if(!seen.has(k)){seen.add(k);order.push([r,i]);}}
   let q=0;
   async function worker(){while(q<order.length){const [r,i]=order[q++];
-    try{F[r][i]=await loadImg(`${set}${r}_${String(i).padStart(3,'0')}.jpg`);
+    try{F[r][i]=await loadImg(`t${r}_${String(i).padStart(3,'0')}.jpg`);
       if(!bgSet){bgSet=true;const c=document.createElement('canvas');c.width=c.height=4;const x=c.getContext('2d');x.drawImage(F[r][i],0,0,4,4,0,0,4,4);
         try{const d=x.getImageData(1,1,1,1).data;document.body.style.setProperty('--bg',`rgb(${d[0]},${d[1]},${d[2]})`);}catch(e){}}
     }catch(e){}
-    ln++;if(set==='t')loadedN++;if(set===cur_set){$('loadB').style.width=(ln/total*100).toFixed(1)+'%';need=true;if(ln>=TURN.n/8&&!document.body.classList.contains('in'))$('load').style.display='none';}
+    loadedN++;need=true;if(!document.body.classList.contains('in'))$('loadB').style.width=(loadedN/total*100).toFixed(1)+'%';
     if(loadedN>=TURN.n/8&&$('load').style.display!=='none'&&!document.body.classList.contains('in'))$('load').style.display='none';}}
   await Promise.all([worker(),worker(),worker(),worker()]);
 }
 function nearest(r,i){for(let d=0;d<TURN.n;d++){for(const s of [1,-1]){const j=((i+s*d)%TURN.n+TURN.n)%TURN.n;if(frames[r][j])return frames[r][j];}}
   return r? nearest(0,i):null;}
+function fitTurn(im){const W=tc.clientWidth,H=tc.clientHeight,emb=document.documentElement.dataset.embed;
+  return {s:(emb&&W<H)?Math.min(tc.width/im.width,tc.height/im.height)*1.35*zoom:Math.max(tc.width/im.width,tc.height/im.height)*zoom*(W<H?1.6:1)};}
 function drawTurn(){
   const W=tc.clientWidth,H=tc.clientHeight,dpr=Math.min(devicePixelRatio,2);
   if(tc.width!==Math.round(W*dpr)){tc.width=Math.round(W*dpr);tc.height=Math.round(H*dpr);}
   const im=nearest(row,Math.round(fi)%TURN.n);
   tx.fillStyle=getComputedStyle(document.body).getPropertyValue('--bg');tx.fillRect(0,0,tc.width,tc.height);
   if(!im)return;
-  const emb=document.documentElement.dataset.embed;const s=(emb&&W<H)?Math.min(tc.width/im.width,tc.height/im.height)*1.35*zoom:Math.max(tc.width/im.width,tc.height/im.height)*zoom*(W<H?1.6:1);
+  const {s}=fitTurn(im);
   const dw=im.width*s,dh=im.height*s;
   tx.imageSmoothingQuality='high';
   tx.drawImage(im,(tc.width-dw)/2+panX*dpr,(tc.height-dh)/2+panY*dpr,dw,dh);
 }
+/* Outline of the building (percent of the frame) every 45 degrees for both heights. In between, how far the
+   outline reaches in 16 directions is interpolated, so the grab area turns with the model. */
+const HULL=[["29,25 62,22 70,30 74,42 78,64 62,66 27,68 25,54 25,42","32,21 36,20 65,27 81,52 80,60 63,78 55,72 25,55 25,45","43,18 49,18 58,30 62,38 66,47 72,67 69,77 36,77 36,65 35,30","28,27 34,24 57,18 62,20 75,44 75,50 44,81 22,64","33,21 41,20 70,25 76,45 78,58 78,66 22,69 22,50 24,46","36,23 46,18 52,19 70,30 76,50 74,62 62,78 21,52 21,45","43,20 60,19 63,21 69,60 68,72 50,77 34,77 33,60 33,50","34,33 53,20 70,23 74,50 67,60 46,77 21,63 21,56"],["28,31 63,21 74,31 78,69 62,72 28,76 25,55 25,40","31,20 36,15 65,33 81,55 80,62 62,92 55,82 25,55 25,43","43,10 50,10 61,24 66,43 71,83 70,90 36,92 35,50 35,40","28,34 57,11 63,13 75,37 75,45 44,97 22,67","33,17 40,15 71,27 77,50 77,71 23,79 22,70 26,42","46,9 52,12 70,38 76,50 73,62 60,93 21,50 21,44 31,28","42,16 60,12 63,18 68,74 66,83 50,91 35,91 33,60 34,24","53,15 71,24 74,43 46,90 39,85 21,66 21,61 35,40"]].map(r=>r.map(h=>h.split(' ').map(p=>p.split(',').map(Number))));
+const DIRS=[...Array(16)].map((_,k)=>[Math.cos(k*Math.PI/8),Math.sin(k*Math.PI/8)]);
+const REACH=HULL.map(r=>r.map(h=>DIRS.map(d=>Math.max(...h.map(p=>p[0]*d[0]+p[1]*d[1])))));
+function onModel(x,y){
+  const im=nearest(row,Math.round(fi)%TURN.n);if(!im)return false;
+  const dpr=Math.min(devicePixelRatio,2),{s}=fitTurn(im),dw=im.width*s/dpr,dh=im.height*s/dpr;
+  const u=((x-(tc.clientWidth-dw)/2-panX)/dw)*100,v=((y-(tc.clientHeight-dh)/2-panY)/dh)*100;
+  const f=(((fi%TURN.n)+TURN.n)%TURN.n)/TURN.n*8,a=Math.floor(f)%8,t=f-Math.floor(f),A=REACH[row][a],B=REACH[row][(a+1)%8];
+  return DIRS.every((d,k)=>u*d[0]+v*d[1]<=A[k]+(B[k]-A[k])*t+1);
+}
+const HERO=document.documentElement.dataset.embed==='hero';
+/* read by the portfolio home page: 0 on the building (drag turns it), -1 / 1 beside it (previous / next project), null inside the interior photos */
+window.heroZone=e=>document.body.classList.contains('in')?null:onModel(e.clientX,e.clientY)?0:e.clientX<tc.clientWidth/2?-1:1;
 let drag=null;
 const tv=$('tv');
-tv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,fi,row,px:panX,py:panY,pan:e.button===2||e.shiftKey};tv.setPointerCapture(e.pointerId);auto=false;});
+tv.addEventListener('pointerdown',e=>{if(HERO&&!onModel(e.clientX,e.clientY))return;drag={x:e.clientX,y:e.clientY,fi,row,px:panX,py:panY,pan:e.button===2||e.shiftKey};tv.setPointerCapture(e.pointerId);auto=false;});
 tv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(drag.pan){panX=drag.px+dx;panY=drag.py+dy;}
   else{fi=((drag.fi-dx/(tv.clientWidth/TURN.n)*1.4)%TURN.n+TURN.n)%TURN.n;
@@ -278,14 +289,12 @@ addEventListener('keydown',e=>{if(!document.body.classList.contains('in'))return
 PANOS.forEach(p=>{const b=document.createElement('button');b.dataset.id=p.id;b.setAttribute('aria-pressed','false');
   b.innerHTML=`<img alt="" src="thumb_${p.id}.jpg"><span></span>`;b.querySelector('span').textContent=p.n;
   b.addEventListener('click',()=>{setMode(true);openPano(p.id,null);});$('places').appendChild(b);});
-function setMode(inside){document.body.classList.toggle('in',inside);$('bOut').setAttribute('aria-pressed',!inside);$('bIn').setAttribute('aria-pressed',inside);
-  $('hint').innerHTML=inside?'Drag to look around · Tap the orange markers to move<br>Scroll to zoom':'Drag left/right to rotate<br>Drag up/down to change height · Scroll to zoom';
+function setMode(inside){document.body.classList.toggle('in',inside);
   if(!inside){$('load').style.display=loadedN<TURN.n/8?'':'none';$('loadT').textContent='Loading model…';need=true;}
-  else if(!cur)openPano('garden',null);else drawPano();}
-$('bCtx').addEventListener('click',()=>{const on=cur_set!=='t';cur_set=on?'t':'n';frames=SETS[cur_set];
-  $('bCtx').setAttribute('aria-pressed',on);$('bCtx').textContent='Surroundings: '+(on?'on':'off');
-  if(!started[cur_set]){$('load').style.display='';$('loadT').textContent='Loading…';loadTurn(cur_set);}need=true;});
-$('bOut').addEventListener('click',()=>setMode(false));$('bIn').addEventListener('click',()=>{setMode(true);});
+  }
+/* the way back out: an extra picture in the column, shown only inside */
+{const b=document.createElement('button');b.className='out';b.innerHTML='<img alt="" src="thumb_exterior.jpg"><span>Exterior</span>';b.addEventListener('click',()=>setMode(false));$('places').prepend(b);}
+addEventListener('keydown',e=>{if(e.key==='Escape')setMode(false);});
 addEventListener('resize',()=>{need=true;drawPano();});
 let last=performance.now();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;

@@ -167,3 +167,4 @@ body{overflow:hidden}
 
 /* YouTube film as the opening slide: cover-fit 16:9, clicks go to the slide arrows */
 .ss-yt{background:#000}.ss-yt iframe{position:absolute;left:50%;top:50%;width:max(100%,177.78svh);height:max(100%,56.25vw);transform:translate(-50%,-50%);border:0;pointer-events:none;opacity:0;transition:opacity .6s}.ss-yt iframe.on{opacity:1}
+#hero-yt{position:absolute;inset:0;overflow:hidden}#hero-yt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
