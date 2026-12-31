@@ -82,12 +82,16 @@ $('#ss').classList.toggle('on-text',p.slides[imageIndex].t==='text');$('#ss').cl
 track.querySelectorAll('.ss-slide').forEach((el,i)=>{if(el.dataset.yt)playYouTube(el,i===imageIndex);const v=el.querySelector('video');if(v){if(i===imageIndex){if(!matchMedia('(prefers-reduced-motion: reduce)').matches)v.play().catch(()=>{})}else v.pause()}if(Math.abs(i-imageIndex)<=2){const im=el.querySelector('img[loading=lazy]');if(im)im.loading='eager'}})}
 /* YouTube film as the opening slide: muted loop without controls, faded in over the still once it is really playing */
 function playYouTube(el,on){let f=el.querySelector('iframe');const send=m=>f.contentWindow&&f.contentWindow.postMessage(JSON.stringify(m),'https://www.youtube.com');
-if(f){send({event:'command',func:on?'playVideo':'pauseVideo',args:[]});return}
+/* YouTube flashes its title and buttons for about 3 s whenever playback starts: keep the still on top until they are gone */
+const reveal=()=>{clearTimeout(el._yt);el._yt=setTimeout(()=>f.classList.add('on'),3600)};
+if(f){if(el._on===on)return;el._on=on;clearTimeout(el._yt);f.classList.remove('on');send({event:'command',func:on?'playVideo':'pauseVideo',args:[]});if(on)reveal();return}
 if(!on||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-const id=el.dataset.yt;f=document.createElement('iframe');f.title=el.querySelector('img').alt+' — film';f.allow='autoplay; encrypted-media';f.tabIndex=-1;f.referrerPolicy='strict-origin-when-cross-origin';
+el._on=true;let seen=false;const id=el.dataset.yt;f=document.createElement('iframe');f.title=el.querySelector('img').alt+' — film';f.allow='autoplay; encrypted-media';f.tabIndex=-1;f.referrerPolicy='strict-origin-when-cross-origin';
 f.src=`https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
 const listen=e=>{if(!f.isConnected){removeEventListener('message',listen);return}if(e.source!==f.contentWindow||e.origin!=='https://www.youtube.com')return;let d;try{d=JSON.parse(e.data)}catch(x){return}
-const state=d.event==='onStateChange'?d.info:d.info&&d.info.playerState;if(state===1){f.classList.add('on');removeEventListener('message',listen)}};
+const i=d.info||{};if(!seen&&(d.event==='onStateChange'?d.info:i.playerState)===1){seen=true;reveal()}
+/* jump back just before the end, so the loop never reaches YouTube's end screen */
+if(i.duration)el._len=i.duration;if(el._len&&i.currentTime>el._len-.7){f.classList.remove('on');send({event:'command',func:'seekTo',args:[0,true]});if(el._on)reveal()}};
 addEventListener('message',listen);f.onload=()=>send({event:'listening',id:1,channel:'widget'});el.append(f)}
 function changeSlide(direction){
 if(!activeProject||!activeProject.slides||!activeProject.slides.length||$('#project').hidden)return;
