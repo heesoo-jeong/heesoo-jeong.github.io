@@ -91,7 +91,7 @@ f.src=`https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${i
 const listen=e=>{if(!f.isConnected){removeEventListener('message',listen);return}if(e.source!==f.contentWindow||e.origin!=='https://www.youtube.com')return;let d;try{d=JSON.parse(e.data)}catch(x){return}
 const i=d.info||{};if(!seen&&(d.event==='onStateChange'?d.info:i.playerState)===1){seen=true;reveal()}
 /* jump back just before the end, so the loop never reaches YouTube's end screen */
-if(i.duration)el._len=i.duration;if(el._len&&i.currentTime>el._len-.7)send({event:'command',func:'seekTo',args:[0,true]})};
+if(i.duration)el._len=i.duration;if(el._len&&i.currentTime>el._len-.7){f.classList.remove('on');send({event:'command',func:'seekTo',args:[0,true]});if(el._on)reveal()}};
 addEventListener('message',listen);f.onload=()=>send({event:'listening',id:1,channel:'widget'});el.append(f)}
 function changeSlide(direction){
 if(!activeProject||!activeProject.slides||!activeProject.slides.length||$('#project').hidden)return;
