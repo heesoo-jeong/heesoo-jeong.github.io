@@ -34,6 +34,7 @@ canvas.drag{cursor:grabbing}
 @media(max-width:600px){.mark{font-size:28px}.hint{bottom:48px}.ticks{display:none}}
 @media(prefers-reduced-motion:reduce){.hint,.state,.ticks i{transition:none}}
 /* embedded in the portfolio site */
+.plain body{background:#ebfdfd}
 [data-embed] .mark{display:none}
 .road .ticks i{background:#fff;box-shadow:0 0 3px rgba(0,0,0,.35)}
 .road .hint,.road .state{color:#fff!important;opacity:1!important;text-shadow:0 1px 6px rgba(0,0,0,.5)}
@@ -57,7 +58,10 @@ const NAMES = ["Driving", "Dwelling", "Box", "Exploded"];
 // road360/b_AA.webp is that scene rendered from the same orbit camera as frame AA (see _tools/road_scene_blender.py),
 // so the background turns with the car. Each covers 1.2x the frame width and 2x its height.
 const ROAD = new URLSearchParams(location.search).get("bg") === "road";
-const DIR = ROAD ? "orbit-road" : "orbit";
+// ?bg=plain: the same cut-out frames on one flat colour, matching the film's backdrop.
+const PLAIN = new URLSearchParams(location.search).get("bg") === "plain", CUT = ROAD || PLAIN;
+if (PLAIN) document.documentElement.classList.add("plain");
+const DIR = CUT ? "orbit-road" : "orbit";
 const bgs = ROAD ? Array.from({length: 24}, () => null) : null;
 if (ROAD) { document.documentElement.classList.add("road"); for (let a = 0; a < 24; a++) bgImage(a); }
 function bgImage(a) {
@@ -113,7 +117,7 @@ function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   drawRoad(im ? im.__a : a);   // background of the same angle as the frame actually shown
-  if (im && ROAD) {
+  if (im && CUT) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(im, Math.round(R.x * DPR), Math.round(R.y * DPR), Math.round(R.w * DPR), Math.round(R.h * DPR));
   } else if (im) {
