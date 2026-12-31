@@ -164,3 +164,6 @@ body{overflow:hidden}
 @media(max-width:800px){.ss-sv{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:14px}.sv-card h3{font-size:19px}.sv-card p{font-size:14px;margin-bottom:.6em}.sv-card .sv-en{display:none}}
 
 .ss-hero-fit{background:#fff}.ss-hero-fit img{inset:auto;left:3%;top:3%;width:94%;height:calc(97% - clamp(36px,5.3vw,100px)*1.25 - 30px);object-fit:contain;object-position:50% 100%}@media(max-width:800px){.ss-hero-fit img{top:12%;height:calc(88% - 140px)}}
+
+/* YouTube film as the opening slide: cover-fit 16:9, clicks go to the slide arrows */
+.ss-yt{background:#000}.ss-yt iframe{position:absolute;left:50%;top:50%;width:max(100%,177.78svh);height:max(100%,56.25vw);transform:translate(-50%,-50%);border:0;pointer-events:none;opacity:0;transition:opacity .6s}.ss-yt iframe.on{opacity:1}

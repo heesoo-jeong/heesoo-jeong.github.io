@@ -49,12 +49,11 @@
 @media(hover:none){#tiles .tile:active{transform:scale(1.05)}}
 @media(prefers-reduced-motion:reduce){#tiles .tile{transition:none}}
 #tiles .tile:hover,#tiles .tile:focus-visible{box-shadow:none}
-.hero-mode{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:6;display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(255,255,255,.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.hero-mode[hidden]{display:none}
-.hero-mode button{all:unset;cursor:pointer;min-width:64px;height:36px;padding:0 16px;border-radius:999px;text-align:center;font:700 14px/36px Arial,"Helvetica Neue",sans-serif;color:#17171a}
-.hero-mode button[aria-pressed=true]{background:#17171a;color:#fff}
-.hero-mode button:focus-visible{outline:2px solid #17171a;outline-offset:2px}
-@media(max-width:800px){.hero-mode{top:12px}.hero-mode button{min-width:54px;height:32px;line-height:32px;font-size:13px}}
+.hero .hero-mode{position:absolute;left:50%;top:20px;transform:translateX(-50%);z-index:6;height:44px;padding:0 18px;border:2px solid #121212;background:rgba(255,255,255,.85);color:#121212;font:700 18px/1 Arial,'Helvetica Neue',sans-serif;letter-spacing:-.04em}
+.hero .hero-mode:hover{opacity:1;background:#121212;color:#fff}
+@media(max-width:800px){.hero .hero-mode{top:14px;height:40px;padding:0 14px;font-size:15px}}
+/* phones: shrink the MOLY film so the whole car fits, on the film's own background colour */
+@media(max-width:800px) and (orientation:portrait){.moly-hero .media{background:#ebfdfd}.moly-hero #film{height:68%;top:14%;object-position:40% 50%}}
 /* six-panel introvert hero */
 #quad{grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;grid-template-areas:none}
 #quad video{grid-area:auto;display:block}
@@ -133,12 +132,6 @@
 
 .hero-arrow{position:absolute;top:0;bottom:0;width:50%;z-index:4;background:transparent}.hero-arrow:hover{opacity:1}.hero-arrow:focus-visible{outline:none}.hero-left{left:0;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M54 16H5M17 4 5 16l12 12' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E") 4 16,w-resize}.hero-right{right:0;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M2 16h49M39 4l12 12-12 12' fill='none' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E") 52 16,e-resize}.hero .hero-bottom{z-index:5}.tiles-hero .hero-arrow{width:9%}.interactive-hero .hero-arrow{display:none}
 
-/* text-only buttons in the layout's type */
-.hero-mode{border-radius:0;padding:0;gap:18px;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;top:16px}
-.hero-mode button{border-radius:0;border:0;background:transparent;color:#121212;height:auto;min-width:0;padding:0;font:700 28px/1 Arial,'Helvetica Neue',sans-serif;letter-spacing:-.05em;opacity:.3}
-.hero-mode button[aria-pressed=true],.hero-mode button:hover{background:transparent;color:#121212;opacity:1}
-@media(max-width:800px){.hero-mode button{font-size:22px}}
-
 .quad-hero .hero-left{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M54 16H5M17 4 5 16l12 12' fill='none' stroke='%23fff' stroke-width='2.6'/%3E%3C/svg%3E") 4 16,w-resize}.quad-hero .hero-right{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='32' viewBox='0 0 56 32'%3E%3Cpath d='M2 16h49M39 4l12 12-12 12' fill='none' stroke='%23fff' stroke-width='2.6'/%3E%3C/svg%3E") 52 16,e-resize}
 
 /* L maze — 12-up LiDAR perspective grid hero */
@@ -163,12 +156,7 @@
 #grid12.collage video{flex-basis:45vw;width:45vw}
 }
 
-/* 3D + film side by side (projects with both a 3D tour and a film) */
-.split-hero .media iframe.tourframe{right:auto;width:50%}
-.filmbox{position:absolute;inset:0;overflow:hidden}
-.split-hero .filmbox{left:50%;background:#ebfdfd}
-.split-hero .hero-right{display:block;width:50%}
-@media(max-width:800px){.split-hero .media iframe.tourframe{width:100%;height:50%;bottom:auto}.split-hero .filmbox{left:0;top:50%}.split-hero .hero-right{top:50%;width:100%}}
+
 
 /* Other Projects v3: one aligned row, names under each */
 #tiles{display:flex;align-items:center;justify-content:center;gap:2.2vw;padding:0 5vw 6vh;box-sizing:border-box}
